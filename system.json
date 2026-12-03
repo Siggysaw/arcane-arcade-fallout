@@ -59,6 +59,15 @@
   ],
   "packFolders": [
     {
+      "name": "Rules",
+      "sorting": "m",
+      "packs": [
+        "rulebook"
+      ],
+      "color": null,
+      "folders": []
+    },
+    {
       "name": "Character",
       "sorting": "m",
       "packs": [
@@ -446,6 +455,18 @@
       "type": "Item",
       "name": "upgrades",
       "path": "packs/upgrades",
+      "system": "arcane-arcade-fallout",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "label": "Rulebook",
+      "type": "JournalEntry",
+      "name": "rulebook",
+      "path": "packs/rulebook",
       "system": "arcane-arcade-fallout",
       "ownership": {
         "PLAYER": "OBSERVER",

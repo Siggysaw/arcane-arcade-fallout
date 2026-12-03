@@ -1,0 +1,239 @@
+/* ============================================================================================
+   Fallout TTRPG Rulebook (v2.1) journal — the book's own stylesheet, scoped for Foundry.
+   Generated from arcane-arcade-fallout-ttrpgv2.1.html: content rules only (the web page's sidebar,
+   search and location bar are not used), every selector scoped under .aaf-rulebook.aaf-rb, custom
+   properties renamed --rb-*, the dark palette only. Pages: packs/rulebook. Behaviour:
+   module/helpers/rulebook-journal.mjs.
+   Iosevka subset: SIL Open Font License 1.1, Copyright (c) 2015-2026 Renzhi Li (Belleve Invis).
+   ============================================================================================ */
+@font-face{font-family:"AAF Rulebook Iosevka";font-style:normal;font-weight:400;font-display:swap;src:url("../assets/fonts/iosevka/iosevka-400.woff2") format("woff2")}
+@font-face{font-family:"AAF Rulebook Iosevka";font-style:normal;font-weight:700;font-display:swap;src:url("../assets/fonts/iosevka/iosevka-700.woff2") format("woff2")}
+@font-face{font-family:"AAF Rulebook Iosevka";font-style:italic;font-weight:400;font-display:swap;src:url("../assets/fonts/iosevka/iosevka-400-italic.woff2") format("woff2")}
+@font-face{font-family:"AAF Rulebook Iosevka";font-style:italic;font-weight:700;font-display:swap;src:url("../assets/fonts/iosevka/iosevka-700-italic.woff2") format("woff2")}
+.aaf-rulebook.aaf-rb{--rb-font:"AAF Rulebook Iosevka",Consolas,"Courier New",monospace;
+  --rb-body-size:17px;
+  --rb-bg:#0b0a06;--rb-text:#dcc8a0;--rb-muted:#a8946c;--rb-heading:#f2b04a;--rb-art-ink:#e0a544;--rb-line:#4a3715;--rb-accent:#ffcf7a;--rb-on-accent:#0b0a06;--rb-mark:#f2b04a;--rb-stamp:#b08236;
+  --rb-side-bg:#070604;--rb-side-text:#f2b04a;--rb-side-muted:#b08236;--rb-side-line:#4a3715;--rb-side-accent:#ffcf7a;--rb-side-input:#14110a;
+  --rb-chapter-rule:1px solid #b08236;
+  --rb-item-name:#ffcf7a;--rb-chip:#2a1f0c;--rb-chip-text:#ffcf7a;--rb-tint:#14110a;
+  --rb-callout-bg:#14110a;--rb-callout-line:#4a3715;
+  --rb-head:#2a1f0c;--rb-head-text:#ffcf7a;--rb-row:#0b0a06;--rb-row-alt:#14110a;
+  --rb-stat-bg:#0f0d08;--rb-stat-text:#dcc8a0;--rb-stat-border:1px solid #f2b04a;--rb-stat-head:#f2b04a;--rb-stat-head-text:#0b0a06;--rb-stat-label:#ffcf7a;--rb-stat-line:#b08236;
+  --rb-scroll-track:#14110a;--rb-scroll-thumb:#7a5a22;
+  --rb-quote:#c9b58c;
+  color-scheme:dark;
+  accent-color:var(--rb-accent);}
+
+/* Page: what the book set on <body>, now on the journal page's wrapper */
+.aaf-rulebook.aaf-rb{background:var(--rb-bg);color:var(--rb-text);font:var(--rb-body-size)/1.62 var(--rb-font);padding:4px 28px 40px 52px;counter-reset:rb-chapter;display:flow-root}
+.aaf-rulebook.aaf-rb .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.aaf-rulebook.aaf-rb ::selection{background:var(--rb-mark);color:var(--rb-on-accent)}
+
+/* Foundry's journal styles for headings, tables, links and lists would otherwise show through */
+.aaf-rulebook.aaf-rb :is(h1,h2,h3,h4,h5,h6){font-family:var(--rb-font);border:0;margin:0;padding:0;text-shadow:none;font-weight:700;overflow:visible}
+.aaf-rulebook.aaf-rb :is(p,li,dd,dt,td,th,summary,span,b,i,em,strong,a,dl,ul,ol,table,details,section){font-family:inherit}
+.aaf-rulebook.aaf-rb table{border:0;margin:0;background:transparent;text-shadow:none}
+.aaf-rulebook.aaf-rb :is(thead,tbody,tr){background:transparent;border:0;text-shadow:none}
+/* Foundry zebra-stripes journal table rows; the book shades cells instead, so rows stay clear */
+.aaf-rulebook.aaf-rb tr{background:transparent !important}
+.aaf-rulebook.aaf-rb :is(th,td){text-shadow:none}
+.aaf-rulebook.aaf-rb a{text-shadow:none;background:none;border:0;padding:0}
+.aaf-rulebook.aaf-rb a:hover{text-shadow:none}
+.aaf-rulebook.aaf-rb button{margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;cursor:pointer;line-height:inherit;width:auto;height:auto;box-shadow:none}
+.aaf-rulebook.aaf-rb :focus-visible{outline:1px solid var(--rb-accent);outline-offset:2px}
+.aaf-rulebook.aaf-rb mark{background:var(--rb-mark);color:var(--rb-on-accent)}
+.aaf-rulebook.aaf-rb img{border:0}
+.aaf-rulebook.aaf-rb summary h2{font-size:1.9rem;line-height:1.05}
+.aaf-rulebook.aaf-rb, .aaf-rulebook.aaf-rb *{box-sizing:border-box}
+.aaf-rulebook.aaf-rb section, .aaf-rulebook.aaf-rb p[id]{scroll-margin-top:8px}
+.aaf-rulebook.aaf-rb .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.aaf-rulebook.aaf-rb details{margin:14px 0}
+.aaf-rulebook.aaf-rb summary{position:relative;display:flex;align-items:baseline;gap:10px;list-style:none;cursor:pointer}
+.aaf-rulebook.aaf-rb summary::-webkit-details-marker{display:none}
+.aaf-rulebook.aaf-rb summary>*{margin:0;color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb summary::after{content:"[-]";position:absolute;left:-40px;top:.13em;font:700 .82rem/1.4 var(--rb-font);color:var(--rb-muted)}
+.aaf-rulebook.aaf-rb details:not([open])>summary::after{content:"[+]";color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb summary:hover::after{color:var(--rb-accent)}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb summary{padding-left:32px}
+  .aaf-rulebook.aaf-rb summary::after{left:0}
+}
+.aaf-rulebook.aaf-rb h2, .aaf-rulebook.aaf-rb h3{text-transform:uppercase;letter-spacing:.03em}
+.aaf-rulebook.aaf-rb h2{font-size:1.9rem;line-height:1.05}
+.aaf-rulebook.aaf-rb h3{font-size:1.3rem;line-height:1.15}
+.aaf-rulebook.aaf-rb h4{font-size:1.1rem;line-height:1.35}
+.aaf-rulebook.aaf-rb h5{line-height:1.4}
+.aaf-rulebook.aaf-rb>section.level-1{counter-increment:rb-chapter;margin-top:44px}
+.aaf-rulebook.aaf-rb>section.level-1>details>summary{flex-wrap:wrap;border-bottom:var(--rb-chapter-rule);padding-bottom:8px;margin-bottom:14px}
+.aaf-rulebook.aaf-rb>section.level-1>details>summary::before{content:"Section " counter(rb-chapter,decimal-leading-zero);flex-basis:100%;font:700 .74rem/1.5 var(--rb-font);letter-spacing:.2em;text-transform:uppercase;color:var(--rb-stamp)}
+.aaf-rulebook.aaf-rb>section.level-1>details>summary::after{top:auto;bottom:16px}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb>section.level-1>details>summary::before{margin-left:-32px}
+}
+.aaf-rulebook.aaf-rb section.level-2:not(.item)>details{margin-top:26px}
+.aaf-rulebook.aaf-rb section.level-2:not(.item)>details>summary{padding-bottom:7px;border-bottom:1px solid var(--rb-line);margin-bottom:12px}
+.aaf-rulebook.aaf-rb section.level-4:not(.item)>details>summary>h5, .aaf-rulebook.aaf-rb section.level-5:not(.item)>details>summary>h6, .aaf-rulebook.aaf-rb h5.label, .aaf-rulebook.aaf-rb h6.label{font:700 .8rem/1.5 var(--rb-font);text-transform:uppercase;letter-spacing:.12em;color:var(--rb-stamp)}
+.aaf-rulebook.aaf-rb h5.label, .aaf-rulebook.aaf-rb h6.label{margin:20px 0 6px}
+.aaf-rulebook.aaf-rb section.level-4:not(.item)>details>summary::after, .aaf-rulebook.aaf-rb section.level-5:not(.item)>details>summary::after{top:0}
+.aaf-rulebook.aaf-rb>section.title-page{counter-increment:none;margin:0 0 40px}
+.aaf-rulebook.aaf-rb>section.title-page>details{margin:0}
+.aaf-rulebook.aaf-rb>section.title-page>details>summary{flex-direction:column;justify-content:center;align-items:center;gap:26px;min-height:460px;margin:0;padding:36px 20px;border:0;text-align:center;pointer-events:none;cursor:default}
+.aaf-rulebook.aaf-rb>section.title-page>details>summary::before, .aaf-rulebook.aaf-rb>section.title-page>details>summary::after{content:none}
+.aaf-rulebook.aaf-rb>section.title-page h2{font-size:1rem;line-height:1}
+.aaf-rulebook.aaf-rb .cover-kicker, .aaf-rulebook.aaf-rb .cover-name, .aaf-rulebook.aaf-rb .cover-sub, .aaf-rulebook.aaf-rb .cover-version{display:block}
+.aaf-rulebook.aaf-rb .cover-kicker{font-size:clamp(.72rem,1.75vw,1.3rem);letter-spacing:.42em;padding-left:.42em;color:var(--rb-muted);margin-bottom:clamp(12px,1.6vw,20px)}
+.aaf-rulebook.aaf-rb .cover-name{line-height:0;color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb .cover-logo{display:block;width:clamp(240px,44vw,600px);height:auto;fill:currentColor;margin:0 auto}
+.aaf-rulebook.aaf-rb .cover-sub{font-size:clamp(12px,2.17vw,29.6px);letter-spacing:.28em;padding-left:.28em;color:var(--rb-text);margin-top:clamp(12px,1.6vw,20px);white-space:nowrap}
+.aaf-rulebook.aaf-rb .cover-version{font-size:clamp(9px,.8vw,11px);font-weight:400;letter-spacing:.3em;padding-left:.3em;color:var(--rb-muted);margin-top:clamp(14px,1.8vw,24px)}
+.aaf-rulebook.aaf-rb section.flash>details>summary, .aaf-rulebook.aaf-rb p.flash{animation:rb-landed 1.6s ease-out}
+@keyframes rb-landed{from{background:color-mix(in srgb,var(--rb-mark) 28%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--rb-mark) 28%,transparent)}}
+.aaf-rulebook.aaf-rb p{margin:.6em 0}
+.aaf-rulebook.aaf-rb ul.list{margin:.5em 0;padding-left:1.4em}
+.aaf-rulebook.aaf-rb li{margin:.3em 0}
+.aaf-rulebook.aaf-rb li.numbered{list-style:none;margin-left:-1.4em}
+.aaf-rulebook.aaf-rb a{color:var(--rb-link,var(--rb-accent))}
+.aaf-rulebook.aaf-rb .xref{font-weight:600}
+.aaf-rulebook.aaf-rb .xref-out, .aaf-rulebook.aaf-rb .xref-none{font-weight:400;border-bottom:1px dotted}
+.aaf-rulebook.aaf-rb .xref-out{color:var(--rb-link,var(--rb-accent))}
+.aaf-rulebook.aaf-rb .xref-none{color:var(--rb-muted)}
+.aaf-rulebook.aaf-rb a.prop, .aaf-rulebook.aaf-rb a.cond{white-space:nowrap;color:inherit;text-decoration:underline dotted;text-decoration-color:var(--rb-muted);text-underline-offset:3px}
+.aaf-rulebook.aaf-rb a.prop:hover, .aaf-rulebook.aaf-rb a.cond:hover{color:var(--rb-link,var(--rb-accent));text-decoration-color:currentColor}
+.aaf-rulebook.aaf-rb p.attribution{color:var(--rb-muted);font-size:.88em;margin-top:2px}
+.aaf-rulebook.aaf-rb b.lead{font-size:.8em;text-transform:uppercase;letter-spacing:.1em;color:var(--rb-stamp)}
+.aaf-rulebook.aaf-rb .pagemark{color:var(--rb-muted);font-size:.78rem;border-top:1px dashed var(--rb-line);margin:18px 0 6px;padding-top:2px}
+.aaf-rulebook.aaf-rb p.quote{clear:both;text-align:center;font-size:1.1em;line-height:1.55;color:var(--rb-quote);max-width:78ch;margin:20px auto 6px}
+.aaf-rulebook.aaf-rb p.quote+p.attribution{clear:both;text-align:center;color:var(--rb-heading);font-size:.78em;letter-spacing:.16em;padding-left:.16em;text-transform:uppercase;margin:6px auto 26px}
+.aaf-rulebook.aaf-rb p.quote+p.attribution::after, .aaf-rulebook.aaf-rb p.quote:not(:has(+p.attribution))::after{content:"";display:block;width:56px;height:1px;background:var(--rb-heading);margin:14px auto 0}
+.aaf-rulebook.aaf-rb p.quote:not(:has(+p.attribution)){margin-bottom:26px}
+.aaf-rulebook.aaf-rb .art{display:block;background:var(--rb-art-ink);-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.aaf-rulebook.aaf-rb .art-margin{float:right;clear:right;width:clamp(80px,9vw,168px);margin:2px 0 10px 20px}
+.aaf-rulebook.aaf-rb .art-plate{float:right;clear:right;width:clamp(124px,13vw,220px);margin:2px 0 14px 18px}
+@media (min-width:1500px){
+  .aaf-rulebook.aaf-rb .art-margin{margin:2px 0 14px 24px}
+}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb .art-margin{margin-left:12px}
+  .aaf-rulebook.aaf-rb .art-plate{margin-left:16px}
+}
+.aaf-rulebook.aaf-rb .callout{position:relative;overflow:hidden;margin:18px 0;padding:12px 18px;background:var(--rb-callout-bg);border:1px solid var(--rb-callout-line);border-left:3px solid var(--rb-heading)}
+.aaf-rulebook.aaf-rb section.callout>details{margin:0}
+.aaf-rulebook.aaf-rb section.callout>details>summary{padding-left:32px}
+.aaf-rulebook.aaf-rb section.callout>details>summary::after{left:0}
+.aaf-rulebook.aaf-rb section.item{display:flow-root;border-top:1px solid var(--rb-line);padding-top:10px}
+.aaf-rulebook.aaf-rb section.item>details{margin:10px 0 18px}
+.aaf-rulebook.aaf-rb section.item>details>summary>*{font-size:1.02rem;letter-spacing:.07em;text-transform:uppercase;color:var(--rb-item-name)}
+.aaf-rulebook.aaf-rb section.item>details>summary::after{top:-.04em}
+.aaf-rulebook.aaf-rb section.item:not(.level-2)>details>summary::after{top:.1em}
+.aaf-rulebook.aaf-rb section.item>.art{margin-top:10px;margin-bottom:18px}
+.aaf-rulebook.aaf-rb section.item:has(>details:not([open]))>.art{display:none}
+.aaf-rulebook.aaf-rb p.req{display:inline-block;font:.78rem/1.5 var(--rb-font);padding:2px 9px;background:var(--rb-chip);color:var(--rb-chip-text);margin:2px 0 6px}
+.aaf-rulebook.aaf-rb p.req i{font-style:normal}
+.aaf-rulebook.aaf-rb p.trailer{display:flow-root;border-left:3px solid var(--rb-heading);background:var(--rb-tint);padding:7px 13px;font-size:.96em}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb section.item:has(>.art,>details>.art) p.req{display:block;background:none;padding:0;color:var(--rb-accent)}
+}
+.aaf-rulebook.aaf-rb .table-wrap{clear:both;max-height:85vh;overflow:auto;border:1px solid var(--rb-line);margin:14px 0}
+.aaf-rulebook.aaf-rb table{border-collapse:separate;border-spacing:0;width:100%;font-size:.85rem}
+.aaf-rulebook.aaf-rb th, .aaf-rulebook.aaf-rb td{border-bottom:1px solid var(--rb-line);padding:5px 8px;text-align:left;vertical-align:top}
+.aaf-rulebook.aaf-rb th{position:sticky;top:0;z-index:2;background:var(--rb-head);color:var(--rb-head-text);font:700 .72rem/1.35 var(--rb-font);text-transform:uppercase;letter-spacing:.06em}
+.aaf-rulebook.aaf-rb tr:nth-child(odd) td{background:var(--rb-row-alt)}
+.aaf-rulebook.aaf-rb tr:nth-child(even) td{background:var(--rb-row)}
+.aaf-rulebook.aaf-rb td:first-child, .aaf-rulebook.aaf-rb th:first-child{position:sticky;left:0;z-index:1}
+.aaf-rulebook.aaf-rb th:first-child{z-index:3}
+.aaf-rulebook.aaf-rb .double-head tr:nth-child(2) th:first-child{left:auto;z-index:2}
+.aaf-rulebook.aaf-rb td.nw, .aaf-rulebook.aaf-rb th.nw{white-space:nowrap}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb .table-wrap:has(>table.cards){max-height:none;overflow:visible}
+  .aaf-rulebook.aaf-rb table.cards, .aaf-rulebook.aaf-rb table.cards tbody, .aaf-rulebook.aaf-rb table.cards tr, .aaf-rulebook.aaf-rb table.cards td{display:block;width:auto}
+  .aaf-rulebook.aaf-rb table.cards tr:has(>th), .aaf-rulebook.aaf-rb table.cards tr.pagemark{display:none}
+  .aaf-rulebook.aaf-rb table.cards tr{padding:8px 12px 9px;border-bottom:1px solid var(--rb-line)}
+  .aaf-rulebook.aaf-rb table.cards tr:last-child{border-bottom:0}
+  .aaf-rulebook.aaf-rb table.cards tr:nth-child(odd){background:var(--rb-row-alt)}
+  .aaf-rulebook.aaf-rb table.cards tr:nth-child(even){background:var(--rb-row)}
+  .aaf-rulebook.aaf-rb table.cards td, .aaf-rulebook.aaf-rb table.cards tr:nth-child(odd) td, .aaf-rulebook.aaf-rb table.cards tr:nth-child(even) td{position:static;background:transparent;border:0;padding:1px 0;white-space:normal}
+  .aaf-rulebook.aaf-rb table.cards td{display:grid;grid-template-columns:minmax(8ch,36%) 1fr;gap:0 12px;align-items:baseline}
+  .aaf-rulebook.aaf-rb table.cards td::before{content:attr(data-label);font:700 .66rem/1.6 var(--rb-font);letter-spacing:.06em;text-transform:uppercase;color:var(--rb-muted)}
+  .aaf-rulebook.aaf-rb table.cards td:first-child{display:block;margin-bottom:3px;font-weight:700;color:var(--rb-heading)}
+  .aaf-rulebook.aaf-rb table.cards td:first-child::before{content:none}
+  .aaf-rulebook.aaf-rb table.cards td:empty{display:none}
+}
+.aaf-rulebook.aaf-rb .statblock{clear:both;overflow:hidden;margin:12px 0;background:var(--rb-stat-bg);color:var(--rb-stat-text);border:var(--rb-stat-border);line-height:1.5}
+.aaf-rulebook.aaf-rb .statblock>*{padding-left:14px;padding-right:14px}
+.aaf-rulebook.aaf-rb .statblock>:last-child{padding-bottom:10px}
+.aaf-rulebook.aaf-rb .statblock .subtitle{background:var(--rb-stat-head);color:var(--rb-stat-head-text);font:700 .76rem/1.5 var(--rb-font);text-transform:uppercase;letter-spacing:.1em;padding-top:5px;padding-bottom:5px;margin:0 0 10px}
+.aaf-rulebook.aaf-rb section.creature>details{margin:12px 0}
+.aaf-rulebook.aaf-rb section.creature>details>summary.statblock-title{flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:5px 14px;background:var(--rb-stat-head);border:var(--rb-stat-border)}
+.aaf-rulebook.aaf-rb section.creature>details[open]>summary.statblock-title{border-bottom:0}
+.aaf-rulebook.aaf-rb section.creature>details>summary.statblock-title::after{top:.42em}
+.aaf-rulebook.aaf-rb section.creature>details>summary.statblock-title>:first-child{font:700 .95rem/1.4 var(--rb-font);letter-spacing:.06em;text-transform:uppercase;color:var(--rb-stat-head-text)}
+.aaf-rulebook.aaf-rb .statblock-type{font:700 .76rem/1.4 var(--rb-font);letter-spacing:.1em;text-transform:uppercase;color:var(--rb-stat-head-text)}
+.aaf-rulebook.aaf-rb section.creature .statblock.titled{margin-top:0;padding-top:10px;border-top:0}
+.aaf-rulebook.aaf-rb .statblock .fields{display:grid;grid-template-columns:max-content 1fr;gap:0 12px;align-items:baseline;margin:0 0 8px}
+.aaf-rulebook.aaf-rb .statblock .fields dt{font:700 .74rem/1.6 var(--rb-font);text-transform:uppercase;letter-spacing:.05em;color:var(--rb-stat-label)}
+.aaf-rulebook.aaf-rb .statblock .fields dd{margin:0}
+.aaf-rulebook.aaf-rb .statblock>.fields:first-of-type{grid-template-columns:none;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;margin:0 0 10px}
+.aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dt, .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dd{padding:0 10px;border-left:1px solid var(--rb-stat-line);overflow-wrap:anywhere}
+.aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dt:first-of-type, .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dd:first-of-type{padding-left:0;border-left:0}
+.aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dt{align-self:end;font-size:.66rem;line-height:1.3}
+.aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dd{font:700 1.15rem/1.3 var(--rb-font);color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb .statblock .table-wrap{max-height:none;border:0;overflow:visible;margin:0 14px 10px;padding:0}
+.aaf-rulebook.aaf-rb .statblock .abilities{table-layout:fixed;margin-bottom:10px;font-size:.9rem;text-align:center}
+.aaf-rulebook.aaf-rb .statblock .abilities th, .aaf-rulebook.aaf-rb .statblock .abilities td{position:static;background:transparent;text-align:center;color:inherit;padding:3px 1px;border-bottom:0}
+.aaf-rulebook.aaf-rb .statblock .abilities tr:first-child th{border-top:1px solid var(--rb-stat-line);color:var(--rb-stat-label)}
+.aaf-rulebook.aaf-rb .statblock .abilities tr:last-child td{border-bottom:1px solid var(--rb-stat-line);font-weight:700}
+.aaf-rulebook.aaf-rb .statblock p{margin:0 0 6px}
+.aaf-rulebook.aaf-rb .statblock p.ap-total{font:700 .78rem/1.6 var(--rb-font);text-transform:uppercase;letter-spacing:.08em;border-top:1px solid var(--rb-stat-line);padding-top:10px;margin-top:14px}
+.aaf-rulebook.aaf-rb .statblock>.loot, .aaf-rulebook.aaf-rb .statblock>.actions{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--rb-stat-line)}
+.aaf-rulebook.aaf-rb .statblock .actions::before{content:"Actions";margin-bottom:2px}
+.aaf-rulebook.aaf-rb .statblock .actions::before, .aaf-rulebook.aaf-rb .statblock .loot p.loot>i:first-child{display:block;font:700 .66rem/1.6 var(--rb-font);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--rb-stat-label)}
+.aaf-rulebook.aaf-rb .statblock .loot .table-wrap{margin:6px 0 4px}
+.aaf-rulebook.aaf-rb .statblock .loot table{width:auto;min-width:50%}
+.aaf-rulebook.aaf-rb .statblock .loot td{padding:2px 10px}
+.aaf-rulebook.aaf-rb .statblock .actions{display:flow-root}
+.aaf-rulebook.aaf-rb .statblock .actions>p{margin:0 0 8px}
+.aaf-rulebook.aaf-rb .statblock .actions .desc{display:block;clear:left}
+.aaf-rulebook.aaf-rb .statblock p.ap{float:left;clear:left;max-width:100%;margin:3px 10px 0 0;padding:1px 8px;background:var(--rb-stat-head);color:var(--rb-stat-head-text);font:700 .72rem/1.5 var(--rb-font)}
+.aaf-rulebook.aaf-rb .statblock p.ap i{font-style:normal}
+.aaf-rulebook.aaf-rb .statblock>p:last-child, .aaf-rulebook.aaf-rb .statblock .actions>:last-child{margin-bottom:0}
+@media (max-width:820px){
+  .aaf-rulebook.aaf-rb .statblock>*{padding-left:12px;padding-right:12px}
+  .aaf-rulebook.aaf-rb .statblock .table-wrap{margin:0 12px 10px}
+  .aaf-rulebook.aaf-rb .statblock .abilities{font-size:.76rem}
+  .aaf-rulebook.aaf-rb section.creature>details>summary.statblock-title{padding-left:40px}
+  .aaf-rulebook.aaf-rb section.creature>details>summary.statblock-title::after{left:10px;color:var(--rb-stat-head-text)}
+  .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type{grid-auto-columns:auto}
+  .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dt, .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dd{padding:0 6px 0 7px;overflow-wrap:normal}
+  .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dt{font-size:.6rem;letter-spacing:.02em}
+  .aaf-rulebook.aaf-rb .statblock>.fields:first-of-type dd{font-size:1rem}
+}
+.aaf-rulebook.aaf-rb ol.flow{clear:both;display:grid;grid-template-columns:minmax(0,max-content);justify-content:center;gap:22px 0;list-style:none;margin:18px 0 20px;padding:0}
+.aaf-rulebook.aaf-rb ol.flow>li{position:relative;margin:0;padding:8px 18px;text-align:center;overflow-wrap:anywhere;background:var(--rb-tint);border:1px solid var(--rb-line);
+  font:700 .82rem/1.35 var(--rb-font);text-transform:uppercase;letter-spacing:.04em;color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb ol.flow>li+li::before, .aaf-rulebook.aaf-rb ol.flow>li+li::after{content:"";position:absolute}
+.aaf-rulebook.aaf-rb ol.flow>li+li::before{left:50%;top:-19px;width:1px;height:12px;background:var(--rb-stamp)}
+.aaf-rulebook.aaf-rb ol.flow>li+li::after{left:calc(50% - 4px);top:-9px;border:4px solid transparent;border-top:5px solid var(--rb-stamp)}
+.aaf-rulebook.aaf-rb .kits{clear:both;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-items:start;margin:10px 0 18px}
+.aaf-rulebook.aaf-rb .kit{background:var(--rb-stat-bg);color:var(--rb-stat-text);border:var(--rb-stat-border);font-size:.85rem;line-height:1.5;padding-bottom:8px}
+.aaf-rulebook.aaf-rb .kit-title{margin:0;padding:5px 12px;background:var(--rb-stat-head);color:var(--rb-stat-head-text);font:700 .82rem/1.4 var(--rb-font);text-transform:uppercase;letter-spacing:.08em}
+.aaf-rulebook.aaf-rb .kit-group{margin:9px 12px 3px;padding-bottom:2px;border-bottom:1px solid var(--rb-stat-line);color:var(--rb-stat-label);font:700 .66rem/1.3 var(--rb-font);letter-spacing:.12em;text-transform:uppercase}
+.aaf-rulebook.aaf-rb .kit dl{display:grid;grid-template-columns:max-content 1fr;gap:1px 10px;margin:0 12px}
+.aaf-rulebook.aaf-rb .kit dt{text-align:right;font-weight:700;color:var(--rb-heading);font-variant-numeric:tabular-nums}
+.aaf-rulebook.aaf-rb .kit dd{margin:0}
+.aaf-rulebook.aaf-rb .kit-x{color:var(--rb-muted);font-weight:400}
+.aaf-rulebook.aaf-rb .kit-note{color:var(--rb-muted);font-size:.9em}
+.aaf-rulebook.aaf-rb .checklist .subtitle{display:flex;justify-content:space-between;gap:12px;margin:0}
+.aaf-rulebook.aaf-rb .checklist-clear::before{content:"Clear"}
+.aaf-rulebook.aaf-rb .checklist-clear:hover{text-decoration:underline}
+.aaf-rulebook.aaf-rb .checklist>ul.list{margin:0;padding:0}
+.aaf-rulebook.aaf-rb .checklist li.numbered{display:grid;grid-template-columns:auto 2.2em minmax(0,1fr);gap:0 12px;align-items:baseline;margin:0;padding:8px 14px}
+.aaf-rulebook.aaf-rb .checklist li.numbered:nth-child(odd){background:var(--rb-tint)}
+.aaf-rulebook.aaf-rb .checklist li.numbered:nth-child(even){background:var(--rb-row)}
+.aaf-rulebook.aaf-rb .step-n{font:700 1.15rem/1.3 var(--rb-font);color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb .step-text>ul.list{margin:.3em 0 0}
+.aaf-rulebook.aaf-rb .tick{position:relative;top:-.15em;font:700 .82rem/1.5 var(--rb-font);color:var(--rb-muted)}
+.aaf-rulebook.aaf-rb .tick::before{content:"[ ]";white-space:pre}
+.aaf-rulebook.aaf-rb .tick:hover{color:var(--rb-accent)}
+.aaf-rulebook.aaf-rb .tick[aria-pressed="true"]{color:var(--rb-heading)}
+.aaf-rulebook.aaf-rb .tick[aria-pressed="true"]::before{content:"[x]"}
+.aaf-rulebook.aaf-rb .checklist li:has(>.tick[aria-pressed="true"]), .aaf-rulebook.aaf-rb .checklist li:has(>.tick[aria-pressed="true"]) .step-n{color:var(--rb-muted)}

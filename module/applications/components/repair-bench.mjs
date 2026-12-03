@@ -8,6 +8,8 @@ const REPAIR_CATEGORY_LABELS = {
   armor: 'Armor',
   meleeWeapon: 'Melee Weapons',
   rangedWeapon: 'Ranged Weapons',
+  armor:'Armor',
+  powerArmor: 'Power Armor',
 }
 
 /** Resolves the concrete materials list a repair will consume, for fixed or pool requirements. */

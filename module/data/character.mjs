@@ -157,9 +157,8 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
 
     //Update Carry Load Max for Bags/Bandoliers/etc
     const wornGear = this.parent.items.filter((item) => item.type === 'miscItem' && item.system.worn)
-    let carryBonus = 0
     wornGear.forEach((item) => {
-      this.carryLoad.modifiersMax += item.system.carryBonus
+      this.addCarryLoadModifier('modifiersMax', Number(item.system.carryBonus) || 0, `${item.name} (worn)`)
     })
 
     const gifted = searchItems(this, "Gifted")
@@ -212,9 +211,18 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     const toughness = searchItems(this, 'Toughness')
     const radTastic = searchItems(this, 'Rad-Tastic!')
     const madeOfSternerStuff = searchItems(this, 'Made of Sterner Stuff')
+    const bloodyMess = searchItems(this, 'Bloody Mess')
+    const thickPlating = searchItems(this, 'Thick Plating')
+    const onTheGoMechanic = searchItems(this, 'On-the-Go Mechanic')
+    const hoarder = searchItems(this, 'Hoarder')
+    const doNoHarm = searchItems(this, 'Do No Harm')
+    const hauler = searchItems(this, 'Hauler')
+    const stonewall = searchItems(this, 'Stonewall')
+    const cantPutMeDown = searchItems(this, "Can't Put Me Down")
+    const feelNoWounds = searchItems(this, 'Feel No Wounds')
 
     aliveandkickin ? this.penalties.exhaustion.ignored += 3 : this.penalties.exhaustion.ignored
-    packrat ? this.carryLoad.modifiersMax += packrat.system.quantity * 10 : ''
+    packrat ? this.addCarryLoadModifier('modifiersMax', packrat.system.quantity * 10, `Pack Rat (rank ${packrat.system.quantity})`) : ''
     blindDevil ? this.combatSequence.advantage += 1 : ''
     dumbLuck ? this.luckmod = this.abilities['lck'].mod : this.luckmod = Math.floor(this.abilities['lck'].mod / 2)
     dumbLuck && dumbLuck.system.quantity > 1 ? this.luckmod = this.abilities['lck'].mod + 2 : ''
@@ -246,6 +254,28 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     radTastic ? this.radiationDC.modifiers -= 3 : ''
     radTastic ? this.penalties.radiation.ignored += 3 : this.penalties.radiation.ignored
     madeOfSternerStuff ? this.armorClass.modifiers += 1 : ''
+    // Migrated off this system's old Active Effects (deleted from the compendium items) and
+    // moved here to join the rest of the perk/trait automation - see
+    // [[attack-dialog-bonus-tooltips]]/[[active-effect-to-modifiers-migration]] for why: several
+    // of those effects targeted the whole system.damageBonus/attackBonus object instead of the
+    // .modifiers leaf field, which Foundry's "Add" change mode silently no-ops on, so they were
+    // not actually doing anything in play.
+    bloodyMess ? this.damageBonus.modifiers += 2 : ''
+    thickPlating ? this.armorClass.modifiers += 1 : ''
+    thickPlating ? this.damageThreshold.modifiers += 1 : ''
+    onTheGoMechanic ? this.addCarryLoadModifier('modifiers', 5, 'On-the-Go Mechanic') : ''
+    hoarder ? this.addCarryLoadModifier('modifiersMax', 25, 'Hoarder') : ''
+    doNoHarm ? this.damageBonus.modifiers -= 1 : ''
+    // Flat, unconditional perk bonuses with no prior automation (requested Dec 1, 2026 - "flat
+    // upgrades like increase to hit or damage", everything more conditional/structural left
+    // alone - see [[flat-perk-automation-dec-2026]]). Each perk's other clause (Stonewall's
+    // grapple-resist advantage, Can't Put Me Down's/Feel No Wounds's extra Death Save/damage-halving
+    // mechanics) is a bigger feature left as a manual GM call, same precedent as Bloody Mess's
+    // frighten effect and Butcher's limb-severing crit going unautomated.
+    hauler ? this.addCarryLoadModifier('modifiersMax', 50, 'Hauler') : ''
+    stonewall ? this.damageThreshold.modifiers += 2 : ''
+    cantPutMeDown ? this.damageThreshold.modifiers += 1 : ''
+    feelNoWounds ? this.damageThreshold.modifiers += 1 : ''
 
     if (vigilantWatch && vigilantWatch.system.wildWasteland) {
       this.combatSequence.modifiers -= 1
@@ -261,12 +291,12 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
       }
     }
     if (gifted) {
-      this.carryLoad.modifiersMax += 10
+      this.addCarryLoadModifier('modifiersMax', 10, 'Gifted')
       this.combatSequence.modifiers += 1
       this.partyNerve.modifiers += 1
 
       if (gifted.system.wildWasteland) {
-        this.carryLoad.modifiersMax += 10
+        this.addCarryLoadModifier('modifiersMax', 10, 'Gifted (Wild Wasteland)')
         this.combatSequence.modifiers += 1
         this.partyNerve.modifiers += 1
       }

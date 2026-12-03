@@ -64,6 +64,14 @@
                                 {{#if item.blockingConditionActive}}Unblock{{else}}Block{{/if}}
                             </button>
                             {{/if}}
+                            {{#if (eq item.name "Commander")}}
+                            <button type="button"
+                                    class="perk-toggle-btn"
+                                    data-commander-command
+                                    data-item-id="{{ item._id }}">
+                                Command
+                            </button>
+                            {{/if}}
 
                         </div>
                         <a class="item-control"

@@ -1,0 +1,13 @@
+<div class="award">
+    <p>Choose an ally in the current combat to command. They immediately take their turn with
+        6 AP; once the turn moves past them it returns to you, and their AP resets back to
+        what it was before.</p>
+    <select data-target-select>
+        {{#each targets as |actor|}}
+        <option value="{{actor.id}}">{{ actor.name }}</option>
+        {{/each}}
+    </select>
+    <div class="dialog-buttons flexrow">
+        <button class="dialog-button">Command</button>
+    </div>
+</div>

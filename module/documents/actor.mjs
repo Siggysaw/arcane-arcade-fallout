@@ -5,6 +5,8 @@ import ChemApplication from '../applications/components/chem-application.mjs'
 import { conditionIdFromStatusId } from '../helpers/status-effects.mjs'
 import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
+import { computeCarryLoadBreakdown, carryLoadSettings } from '../helpers/carry-load.mjs'
+import CarryLoadApplication from '../applications/components/carry-load.mjs'
 /** Extends the base Actor class to implement additional system-specific logic. */
 
 export default class FalloutZeroActor extends Actor {
@@ -542,48 +544,14 @@ export default class FalloutZeroActor extends Actor {
     this.update({ 'system.actionPoints.value': maxAP })
   }
 
+  /** Full carry load breakdown (items, caps, modifiers, capacity). See helpers/carry-load.mjs. */
+  getCarryLoadBreakdown() {
+    return computeCarryLoadBreakdown(this, carryLoadSettings())
+  }
+
+  /** Opens the Carry Load breakdown dialog (the weight icon in the sheet header). */
   inspectCarryload() {
-    const packrat = this.items.find((i) => i.name == 'Pack Rat')
-    const myDialogOptions = { width: 500, height: 300, resizable: true }
-    const carryLoadSetting = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'CarryLoad')
-    const CapsLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'CapsLoad')
-    const AmmoLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'AmmoLoad')
-    const JunkLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'JunkLoad')
-    let load = Math.floor(this.system.caps / 50)
-    if (!CapsLoad) {
-      load = 0
-    }
-    let message = `<table style="text-align:center"><tr><th>Item</th><th>Qty x Load</th><th>Total</th></tr><tr><td>Caps</td><td>${this.system.caps}/50</td><td>${load}</td>`
-    let overall = load
-    this.items.reduce((acc, item) => {
-      let name = item.name
-      let qty = item.system.quantity
-      load = item.system.load
-      if (item.type === "armor" && item.system.itemEquipped === true) {
-        load = Math.floor(load / 2)
-      }
-      if (packrat && load < 3 && load > 1) {
-        load = 1
-      }
-      if (!AmmoLoad && item.type == "ammo" || !JunkLoad && item.type == "junkItem" || !JunkLoad && item.type == "material") {
-        load = 0
-      }
-      if (item.type != "race" && item.type != "background" && item.type != "perk" && item.type != "trait" && item.type != "condition") {
-        let itemLoad = Math.floor(qty * load)
-        if (itemLoad > 0) {
-          message += `<tr><td>${name}</td><td>${qty} x ${load}</td><td>${itemLoad}</td></tr>`
-        }
-        overall += itemLoad
-      }
-    }, 0)
-    new Dialog(
-      {
-        title: `Carry Load Details: ${this.name}`,
-        content: `${message}<tr><td>Total</td><td></td><td>${overall}</td></tr></table>`,
-        buttons: {},
-      },
-      myDialogOptions,
-    ).render(true)
+    CarryLoadApplication.show(this)
   }
 
   deep_value(obj, path) {
@@ -2251,12 +2219,14 @@ export default class FalloutZeroActor extends Actor {
     return this.system.abilities[ability].mod
   }
 
-  getAttackBonus(weapon) {
+
+  getAttackBonusDetails(weapon) {
     const finesse = this.items.find((i) => i.name == 'Finesse')
     const oneHander = this.items.find((i) => i.name == 'One Hander')
     const deadeye = this.items.find((i) => i.name == 'Deadeye')
     const gunslinger = this.items.find((i) => i.name == 'Gunslinger')
     const duelist = this.items.find((i) => i.name == 'Duelist')
+    const hotBlooded = this.type === 'character' && this.items.find((i) => i.name == 'Hot Blooded')
     const efficient = weapon?.system?.ammo?.assigned?.includes("Efficient ") ?? false
 
     let penalty = 0
@@ -2270,43 +2240,111 @@ export default class FalloutZeroActor extends Actor {
     weapon ? handgun = weapon.system.description.includes("Handgun") : ''
     weapon ? plusOne = weapon.system.bonusProperties.includes("+1 to Hit") : ''
 
+    const sources = []
+    const addSource = (label, value) => { if (value) sources.push({ label, value }) }
+    let attributedModifiers = 0
+
+    if (hotBlooded && this.system.stamina.value == 0) {
+      addSource('Hot Blooded', -2)
+      attributedModifiers += -2
+    }
+    const unattributedModifiers = this.system.attackBonus.modifiers - attributedModifiers
+    addSource('Other Modifiers', unattributedModifiers)
+    addSource('Base', this.system.attackBonus.base)
+
     oneHander && !twoHandedWeapon ? attackBonus += 2 : attackBonus
+    oneHander && !twoHandedWeapon ? addSource('One Hander', 2) : ''
     oneHander && twoHandedWeapon ? attackBonus -= 2 : attackBonus
+    oneHander && twoHandedWeapon ? addSource('One Hander (Two-Handed Weapon)', -2) : ''
     finesse ? finesse.system.wildWasteland ? penalty = 2 : penalty = 1 : attackBonus
+    finesse ? addSource('Finesse', -penalty) : ''
     deadeye ? attackBonus += 2 * deadeye.system.quantity : attackBonus
+    deadeye ? addSource('Deadeye', 2 * deadeye.system.quantity) : ''
     duelist && weapon?.type =='meleeWeapon' ? attackBonus += 2 * duelist.system?.quantity : attackBonus
+    duelist && weapon?.type =='meleeWeapon' ? addSource('Duelist', 2 * duelist.system?.quantity) : ''
     gunslinger && handgun ? attackBonus += 2 : attackBonus
+    gunslinger && handgun ? addSource('Gunslinger', 2) : ''
     plusOne ? attackBonus += 1 : attackBonus
+    plusOne ? addSource(`${weapon.name} (+1 to Hit)`, 1) : ''
     efficient ? attackBonus += 2 : attackBonus
+    efficient ? addSource('Efficient Rounds', 2) : ''
 
     totalBonus = this.system.attackBonus.base + attackBonus - penalty
     this.system.attackBonus.modifiers = 0
-    return totalBonus
+    return { total: totalBonus, sources }
   }
 
-  getDamageBonus(weapon) {
+  getAttackBonus(weapon) {
+    return this.getAttackBonusDetails(weapon).total
+  }
+
+  getDamageBonusDetails(weapon) {
     const oneHander = this.items.find((i) => i.name == 'One Hander')
     const rooted = this.items.find((i) => i.name == 'Rooted Condition')
     const deadeye = this.items.find((i) => i.name == 'Deadeye')
     const duelist = this.items.find((i) => i.name == 'Duelist')
+    const butcher = this.items.find((i) => i.name == 'Butcher')
+    const builttoDestroy = this.type === 'character' && this.items.find((i) => i.name == 'Built to Destroy')
+    const hotBlooded = this.type === 'character' && this.items.find((i) => i.name == 'Hot Blooded')
+    const bloodyMess = this.type === 'character' && this.items.find((i) => i.name == 'Bloody Mess')
+    const doNoHarm = this.type === 'character' && this.items.find((i) => i.name == 'Do No Harm')
     const efficient = weapon?.system?.ammo?.assigned?.includes("Efficient ") ?? false
 
     let penalty = 0
     let totalBonus = 0
-    totalBonus = 0 
+    totalBonus = 0
     const twoHandedWeapon = false
     let damageBonus = this.system.damageBonus.modifiers
 
+    const sources = []
+    const addSource = (label, value) => { if (value) sources.push({ label, value }) }
+    let attributedModifiers = 0
+
+    if (builttoDestroy && builttoDestroy.system.wildWasteland) {
+      addSource('Built to Destroy', 2)
+      attributedModifiers += 2
+    } else if (builttoDestroy) {
+      addSource('Built to Destroy', 1)
+      attributedModifiers += 1
+    }
+    if (hotBlooded && hotBlooded.system.wildWasteland && this.system.stamina.value == 0) {
+      addSource('Hot Blooded', 5)
+      attributedModifiers += 5
+    }
+    if (bloodyMess) {
+      addSource('Bloody Mess', 2)
+      attributedModifiers += 2
+    }
+    if (doNoHarm) {
+      addSource('Do No Harm', -1)
+      attributedModifiers += -1
+    }
+    const unattributedModifiers = this.system.damageBonus.modifiers - attributedModifiers
+    addSource('Other Modifiers', unattributedModifiers)
+    addSource('Base', this.system.damageBonus.base)
+
     oneHander && oneHander.system.wildWasteland && !twoHandedWeapon ? damageBonus += 2 : damageBonus
+    oneHander && oneHander.system.wildWasteland && !twoHandedWeapon ? addSource('One Hander', 2) : ''
     oneHander && oneHander.system.wildWasteland && twoHandedWeapon ? damageBonus -= 2 : damageBonus
+    oneHander && oneHander.system.wildWasteland && twoHandedWeapon ? addSource('One Hander (Two-Handed Weapon)', -2) : ''
     rooted && weapon?.type == 'meleeWeapon' ? damageBonus += 2 : damageBonus
+    rooted && weapon?.type == 'meleeWeapon' ? addSource('Rooted Condition', 2) : ''
     duelist && weapon?.type == 'meleeWeapon' ? damageBonus += 2 : damageBonus
+    duelist && weapon?.type == 'meleeWeapon' ? addSource('Duelist', 2) : ''
+    butcher && weapon?.type == 'meleeWeapon' ? damageBonus += 2 : damageBonus
+    butcher && weapon?.type == 'meleeWeapon' ? addSource('Butcher', 2) : ''
     deadeye ? damageBonus += 2 * deadeye.system.quantity: damageBonus
+    deadeye ? addSource('Deadeye', 2 * deadeye.system.quantity) : ''
     efficient ? damageBonus += 2 : damageBonus
+    efficient ? addSource('Efficient Rounds', 2) : ''
 
     totalBonus = this.system.damageBonus.base + damageBonus - penalty
     this.system.damageBonus.modifiers = 0
-    return totalBonus
+    return { total: totalBonus, sources }
+  }
+
+  getDamageBonus(weapon) {
+    return this.getDamageBonusDetails(weapon).total
   }
 
 

@@ -23,6 +23,8 @@ import './helpers/unarmed-strike.mjs'
 import './helpers/manual-roll.mjs'
 
 import './helpers/party-perks.mjs'
+// Fallout TTRPG Rulebook journal: cross-reference jumps between chapters, checklist ticks
+import './helpers/rulebook-journal.mjs'
 
 import { migrateExplosiveAreaOfEffect } from './helpers/explosive-migration.mjs'
 

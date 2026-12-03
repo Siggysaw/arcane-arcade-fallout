@@ -17,6 +17,7 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
       modifiers: new fields.NumberField({ initial: 0 }),
     })
     schema.biography = new fields.HTMLField()
+    schema.bonusDetails = new fields.HTMLField()
     schema.skillPool = new fields.NumberField({ initial: 0 })
     schema.showEquipped = new fields.BooleanField({ initial: false })
     schema.perkPoints = new fields.NumberField({ initial: 0 })
@@ -284,6 +285,13 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
   /** @override Augments the actor source data with calculated/derived data. */
   prepareDerivedData() {
     super.prepareDerivedData()
+    // Records every carry load / capacity bonus applied below (and in subclasses) via
+    // addCarryLoadModifier(), so the Carry Load breakdown dialog can explain where the numbers
+    // come from. Anything in these fields not recorded here (e.g. Active Effects) is shown there
+    // as "Active effects / other".
+    if (this.carryLoad) {
+      this.carryLoadSources = { modifiers: [], modifiersMax: [] }
+    }
     this.abilities.str.img = '/systems/arcane-arcade-fallout/assets/perk-clips/strength.webp'
     this.abilities.per.img = '/systems/arcane-arcade-fallout/assets/perk-clips/perception.webp'
     this.abilities.end.img = '/systems/arcane-arcade-fallout/assets/perk-clips/endurance.webp'
@@ -304,6 +312,19 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
 
     this.applyArmorUpgrades()
     this.applyPowerArmorUpgrades()
+  }
+
+  /**
+   * Adds to carryLoad.modifiers / carryLoad.modifiersMax and records the source for the Carry
+   * Load breakdown dialog. Use this instead of `this.carryLoad.x += n` so the dialog stays in sync.
+   * @param {'modifiers'|'modifiersMax'} field
+   * @param {number} amount
+   * @param {string} label  shown in the dialog, e.g. "Hoarder"
+   */
+  addCarryLoadModifier(field, amount, label) {
+    if (!this.carryLoad || !amount) return
+    this.carryLoad[field] += amount
+    this.carryLoadSources?.[field]?.push({ label, amount })
   }
 
   applyArmorUpgrades() {
@@ -345,7 +366,7 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
 
     const pocketedTier = tierOfUpgrade('Pocketed')
     if (pocketedTier >= 1 && this.carryLoad) {
-      this.carryLoad.modifiersMax += [0, 10, 25, 50][pocketedTier]
+      this.addCarryLoadModifier('modifiersMax', [0, 10, 25, 50][pocketedTier], `Pocketed armor upgrade (rank ${pocketedTier})`)
     }
 
     const camouflageTier = tierOfUpgrade('Camouflage')
@@ -395,7 +416,7 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
 
     const calibratedShocksTier = tierOfPowerArmorUpgrade('Calibrated Shocks')
     if (calibratedShocksTier >= 1 && this.carryLoad) {
-      this.carryLoad.modifiersMax += [0, 15, 30, 50][calibratedShocksTier]
+      this.addCarryLoadModifier('modifiersMax', [0, 15, 30, 50][calibratedShocksTier], `Calibrated Shocks power armor upgrade (rank ${calibratedShocksTier})`)
     }
 
     this.prismShieldingTier = tierOfPowerArmorUpgrade('Prism Shielding')

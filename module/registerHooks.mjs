@@ -139,6 +139,50 @@ export function registerHooks() {
         })
       });
     }
+
+    /* --------------------------------------------  */
+    /*  Commander perk: revert on next turn          */
+    /* --------------------------------------------  */
+
+    Hooks.on('preUpdateCombat', (combat, changed) => {
+      if (!('turn' in changed)) return
+
+      const command = combat.getFlag(game.system.id, 'commanderCommand')
+      if (!command) return
+
+      // combat.turn still reflects the pre-update state here - only redirect
+      // when this update would move us off the commanded combatant's turn.
+      if (combat.combatant?.id !== command.commandedCombatantId) return
+
+      changed.turn = command.commanderTurn
+      delete changed.round
+    })
+
+    // Actually performs the revert (ally's AP restored, flag cleared) once the
+    // (now round-safe) turn change above has been committed. GM-gated so only
+    // one connected client performs the writes.
+    if (game.user.isGM) {
+      Hooks.on('updateCombat', async (combat, changed) => {
+        if (!('turn' in changed)) return
+
+        const command = combat.getFlag(game.system.id, 'commanderCommand')
+        if (!command) return
+
+        // Still sitting on the commanded combatant's own turn - this fires for the
+        // very update that jumped us there in the first place, nothing to revert yet.
+        if (combat.combatant?.id === command.commandedCombatantId) return
+
+        const target = game.actors.get(command.commandedActorId)
+        if (target) {
+          await target.update({ 'system.actionPoints.value': command.originalAp })
+        }
+
+        await combat.update({
+          turn: command.commanderTurn,
+          [`flags.${game.system.id}.-=commanderCommand`]: null,
+        })
+      })
+    }
   })
 
   /* --------------------------------------------  */

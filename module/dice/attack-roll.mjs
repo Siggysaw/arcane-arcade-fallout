@@ -9,6 +9,16 @@ function joinFormulaTerms(base, ...terms) {
   return extras.length ? `${base} + ${extras.join(' + ')}` : base
 }
 
+// Turns a getAttackBonusDetails()/getDamageBonusDetails() `sources` list into
+// the HTML shown in the attack dialog's bonus tooltips (templates/actor/dialog/
+// attack.hbs renders this with a triple-stash so the <br> tags survive).
+function formatBonusTooltip(sources) {
+  if (!sources.length) return 'No bonuses or penalties currently apply.'
+  return sources
+    .map((s) => `${s.label}: ${s.value > 0 ? '+' : ''}${s.value}`)
+    .join('<br>')
+}
+
 export default class AttackRoll extends FormApplication {
   constructor(actor, weapon, options = {}, callback = () => { }) {
     super(actor, options)
@@ -45,8 +55,15 @@ export default class AttackRoll extends FormApplication {
 
     const hasAutomatic = typeof weapon.system.description === 'string' && weapon.system.description.includes('Automatic')
     const skillBonus = this.actor.getSkillBonus(this.weapon.system.skillBonus)
-    const attackBonus = this.actor.getAttackBonus(weapon)
-    const damageBonus = this.actor.getDamageBonus(weapon)
+    // Details methods instead of a plain getAttackBonus()/getDamageBonus()
+    // call: both reset system.*Bonus.modifiers as a side effect, so this has
+    // to be the only place per dialog that reads them - grabbing the
+    // breakdown here alongside the total, rather than asking for it again
+    // later, means it still reflects the same one read.
+    const attackBonusDetails = this.actor.getAttackBonusDetails(weapon)
+    const damageBonusDetails = this.actor.getDamageBonusDetails(weapon)
+    const attackBonus = attackBonusDetails.total
+    const damageBonus = damageBonusDetails.total
     const abilityBonus = this.weapon.getAbilityBonus()
     const actorLuck = this.actor.getAbilityMod(CONFIG.FALLOUTZERO.abilities.lck.id)
 
@@ -71,7 +88,9 @@ export default class AttackRoll extends FormApplication {
       consumesAp: true,
       skillBonus,
       attackBonus,
+      attackBonusTooltip: formatBonusTooltip(attackBonusDetails.sources),
       damageBonus,
+      damageBonusTooltip: formatBonusTooltip(damageBonusDetails.sources),
       abilityBonus,
       decayPenalty: weapon.type == "explosive" ? 0 : decayValue,
       actorLuck,

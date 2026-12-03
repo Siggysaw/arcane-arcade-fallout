@@ -291,23 +291,24 @@
   outline: none;
 }
 
-/* ---- Buttons ---- */
-.robco-terminal button,
-.robco-terminal .button {
+/* ---- Buttons ----
+   The rulebook's checklist ticks / Clear are text controls styled by css/rulebook.css; skip them. */
+.robco-terminal button:where(:not(.aaf-rulebook *)),
+.robco-terminal .button:where(:not(.aaf-rulebook *)) {
   background: transparent !important;
   color: var(--robco-green) !important;
   border: 1px solid var(--robco-green) !important;
   border-radius: 0 !important;
 }
 
-.robco-terminal button:not([class*="fa-"]):not(.icon),
-.robco-terminal .button:not([class*="fa-"]):not(.icon) {
+.robco-terminal button:not([class*="fa-"]):not(.icon):where(:not(.aaf-rulebook *)),
+.robco-terminal .button:not([class*="fa-"]):not(.icon):where(:not(.aaf-rulebook *)) {
   font-family: 'fixedsys', monospace;
   text-transform: uppercase;
 }
 
-.robco-terminal button:hover,
-.robco-terminal .button:hover {
+.robco-terminal button:where(:not(.aaf-rulebook *)):hover,
+.robco-terminal .button:where(:not(.aaf-rulebook *)):hover {
   background: var(--robco-green) !important;
   color: #000 !important;
 }
@@ -321,12 +322,15 @@
   line-height: 1.5;
 }
 
-.robco-terminal h1,
-.robco-terminal h2,
-.robco-terminal h3,
-.robco-terminal h4,
-.robco-terminal h5,
-.robco-terminal h6,
+/* ---- Page content ----
+   Everything inside the Fallout TTRPG Rulebook journal (.aaf-rulebook) keeps the book's own styling
+   (css/rulebook.css), so these content rules skip it via :where(:not(.aaf-rulebook *)) (zero added specificity). */
+.robco-terminal h1:where(:not(.aaf-rulebook *)),
+.robco-terminal h2:where(:not(.aaf-rulebook *)),
+.robco-terminal h3:where(:not(.aaf-rulebook *)),
+.robco-terminal h4:where(:not(.aaf-rulebook *)),
+.robco-terminal h5:where(:not(.aaf-rulebook *)),
+.robco-terminal h6:where(:not(.aaf-rulebook *)),
 .robco-terminal .journal-page-header {
   font-family: 'fixedsys', 'Monofonto', monospace;
   text-transform: uppercase;
@@ -336,51 +340,51 @@
   border-bottom: 1px solid var(--robco-green-dim);
 }
 
-.robco-terminal a,
-.robco-terminal .content-link {
+.robco-terminal a:where(:not(.aaf-rulebook *)),
+.robco-terminal .content-link:where(:not(.aaf-rulebook *)) {
   color: var(--robco-green) !important;
   background: color-mix(in srgb, var(--robco-green) 8%, transparent) !important;
   border: 1px solid var(--robco-green-dim) !important;
   text-decoration: none;
 }
 
-.robco-terminal a:hover,
-.robco-terminal .content-link:hover {
+.robco-terminal a:where(:not(.aaf-rulebook *)):hover,
+.robco-terminal .content-link:where(:not(.aaf-rulebook *)):hover {
   background: var(--robco-green) !important;
   color: #000 !important;
 }
 
-.robco-terminal blockquote {
+.robco-terminal blockquote:where(:not(.aaf-rulebook *)) {
   border-left: 3px solid var(--robco-green);
   color: var(--robco-green-dim);
   background: color-mix(in srgb, var(--robco-green) 5%, transparent);
 }
 
-.robco-terminal hr {
+.robco-terminal hr:where(:not(.aaf-rulebook *)) {
   border: none;
   border-top: 1px dashed var(--robco-green-dim);
 }
 
-.robco-terminal table {
+.robco-terminal table:where(:not(.aaf-rulebook *)) {
   border: 1px solid var(--robco-green-dim);
 }
-.robco-terminal table th {
+.robco-terminal table th:where(:not(.aaf-rulebook *)) {
   background: var(--robco-green-dim);
   color: #000;
 }
-.robco-terminal table td,
-.robco-terminal table th {
+.robco-terminal table td:where(:not(.aaf-rulebook *)),
+.robco-terminal table th:where(:not(.aaf-rulebook *)) {
   border: 1px solid var(--robco-green-dim);
 }
 
-.robco-terminal code,
-.robco-terminal pre {
+.robco-terminal code:where(:not(.aaf-rulebook *)),
+.robco-terminal pre:where(:not(.aaf-rulebook *)) {
   background: #000;
   color: var(--robco-green);
   border: 1px solid var(--robco-green-dim);
 }
 
-.robco-terminal ::selection {
+.robco-terminal :where(:not(.aaf-rulebook *))::selection {
   background: var(--robco-green);
   color: #000;
 }

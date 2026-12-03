@@ -11,6 +11,7 @@ import RepairBench from './repair-bench.mjs'
 import SelectUpgrade from './select-upgrade.mjs'
 import ChemApplication from './chem-application.mjs'
 import AbilityRoll from './ability-roll.mjs'
+import CommanderDialog from './commander-dialog.mjs'
 
 
 window.customElements.define('damage-application', DamageApplicationElement)
@@ -28,5 +29,6 @@ export {
     RepairBench,
     SelectUpgrade,
     ChemApplication,
-    AbilityRoll
+    AbilityRoll,
+    CommanderDialog
 }

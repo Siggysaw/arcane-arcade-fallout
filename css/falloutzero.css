@@ -14,11 +14,13 @@
 @import 'drag-drop.css';
 @import 'perk-list.css';
 @import 'level-up.css';
+@import 'carry-load.css';
 @import 'crafting-bench.css';
 @import 'repair-bench.css';
 @import 'v2-override.css';
 @import 'pipboy-flicker.css';
 @import 'robco-terminal.css';
+@import 'rulebook.css';
 @import 'actor-header.css';
 @import 'status-tab.css';
 @import 'section-borders.css';
@@ -1140,6 +1142,55 @@ a.inline-roll,
   width: 15px;
 }
 
+/* ================= Backpack: chem / medicine linked effects ================= */
+.sheet .backpack-tab .linked-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.sheet .backpack-tab .linked-effects .linked-effect {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  object-fit: contain;
+  border: 1px solid color-mix(in srgb, var(--sheetcolor) 35%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sheetcolor) 8%, transparent);
+  cursor: pointer;
+}
+
+.sheet .backpack-tab .linked-effects .linked-effect:hover {
+  border-color: var(--sheetcolor);
+  box-shadow: 0 0 6px var(--sheetcolor);
+}
+
+/* Rows turn light on hover; flip the (light) icons dark so they stay readable. */
+.sheet .backpack-tab .backpack-row:hover .linked-effect {
+  filter: invert(1);
+  border-color: color-mix(in srgb, var(--dark) 60%, transparent);
+  background: transparent;
+}
+
+/* "Details" fallback for items with no linked effects: an info glyph in the same 22px tile. */
+.sheet .backpack-tab .linked-effects .linked-effect-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-size: 11px;
+  line-height: 1;
+  color: #fff;
+  cursor: help;
+}
+
+/* White like the effect icons; turns black on row hover to match their inverted look. */
+.sheet .backpack-tab .backpack-row:hover .linked-effects .linked-effect-info {
+  filter: none;
+  color: #000;
+}
+
 .sheet .backpack .content-link:before {
   content: '\00B7';
 }
@@ -1670,6 +1721,14 @@ body.game .app .tabs > [data-tab] {
     padding:0px;
     padding-top:5px;
     height:30px;
+}
+/* Perk art is 550x400 animated clips; trait art is 500x500 squares. Fit both into the same
+   550:400 box so traits don't render taller/larger than perks. */
+.gm-screen-perk-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 550 / 400;
+    object-fit: contain;
 }
 .sheet .wildwasteland {
   background-image: url("/systems/arcane-arcade-fallout/assets/vaultboy/wildwasteland.webp");

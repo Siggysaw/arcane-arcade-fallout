@@ -1,0 +1,272 @@
+/* ================= Carry Load breakdown dialog ================= */
+/* Builds on the shared .pipboy-dialog theme in level-up.css. */
+
+.carry-load-dialog .window-content {
+  overflow: hidden;
+}
+
+.carry-load {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.carry-load-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.carry-load h3 {
+  font-size: 10.5pt;
+  margin-bottom: 6px;
+}
+
+/* ---------- Summary ---------- */
+.carry-load .cl-summary {
+  --cl-state: var(--sheetcolor);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pb-hairline);
+}
+
+.carry-load .cl-summary.cl-status-encumbered { --cl-state: #e0a526; }
+.carry-load .cl-summary.cl-status-heavy { --cl-state: #e5484d; }
+
+.carry-load .cl-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.carry-load .cl-eyebrow {
+  font-size: 8.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  opacity: 0.7;
+  flex-basis: 100%;
+}
+
+.carry-load .cl-big {
+  font-size: 26pt;
+  line-height: 1;
+  text-shadow: 0 0 8px var(--pb-glow);
+}
+
+.carry-load .cl-value { color: var(--cl-state); }
+.carry-load .cl-sep { opacity: 0.5; margin: 0 4px; }
+.carry-load .cl-max { opacity: 0.85; }
+
+.carry-load .cl-status-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--cl-state);
+  color: var(--cl-state);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 9pt;
+}
+
+.carry-load .cl-meter {
+  position: relative;
+  height: 10px;
+  border: 1px solid var(--pb-hairline);
+  background: var(--pb-faint);
+}
+
+.carry-load .cl-meter-fill {
+  height: 100%;
+  background: var(--cl-state);
+  box-shadow: 0 0 6px var(--cl-state);
+  transition: width 0.2s ease;
+}
+
+.carry-load .cl-meter-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--sheetcolor);
+}
+
+.carry-load .cl-hint {
+  font-size: 9pt;
+  opacity: 0.8;
+}
+
+/* ---------- Load / Capacity math ---------- */
+.carry-load .cl-math {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.carry-load .cl-card {
+  border: 1px solid var(--pb-hairline);
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--dark) 70%, black);
+}
+
+.carry-load .cl-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10pt;
+  padding: 2px 0;
+}
+
+.carry-load .cl-line > span:last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.carry-load .cl-mod { opacity: 0.9; }
+.carry-load .cl-residual { font-style: italic; opacity: 0.75; }
+
+.carry-load .cl-total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--pb-hairline);
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ---------- Item table ---------- */
+.carry-load .cl-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 52px 52px;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 4px;
+}
+
+.carry-load .cl-head {
+  font-size: 8.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  border-bottom: 1px solid var(--pb-hairline);
+}
+
+.carry-load .cl-col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.carry-load .cl-strong { font-weight: bold; }
+
+.carry-load .cl-category { margin-top: 6px; }
+
+.carry-load .cl-category-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 9.5pt;
+  background: var(--pb-faint);
+  border-left: 2px solid var(--sheetcolor);
+}
+
+.carry-load .cl-category-head small { opacity: 0.7; }
+
+.carry-load .cl-item {
+  cursor: pointer;
+  border-bottom: 1px dashed color-mix(in srgb, var(--sheetcolor) 15%, transparent);
+}
+
+.carry-load .cl-item:hover { background: var(--pb-faint); }
+
+.carry-load .cl-col-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.carry-load .cl-col-name img {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: none;
+  object-fit: contain;
+}
+
+.carry-load .cl-name-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.carry-load .cl-note {
+  font-size: 8.5pt;
+  opacity: 0.75;
+}
+
+.carry-load .cl-adjusted .cl-note { color: #e0a526; opacity: 1; }
+
+.carry-load .cl-empty { padding: 8px 4px; opacity: 0.7; }
+
+/* ---------- Not counted ---------- */
+.carry-load .cl-uncounted {
+  border: 1px solid var(--pb-hairline);
+  padding: 6px 8px;
+}
+
+.carry-load .cl-uncounted summary {
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 9.5pt;
+}
+
+.carry-load .cl-uncounted summary small {
+  text-transform: none;
+  letter-spacing: normal;
+  opacity: 0.7;
+}
+
+.carry-load .cl-uncounted .cl-item { opacity: 0.75; }
+
+.carry-load .cl-footer {
+  font-size: 8.5pt;
+  opacity: 0.6;
+  padding-top: 6px;
+  border-top: 1px solid var(--pb-hairline);
+}
+
+/* ================= Backpack: sortable cost / load headers ================= */
+.sheet .backpack-tab .labels [data-sort-key] {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.sheet .backpack-tab .labels [data-sort-key]:hover {
+  text-shadow: 0 0 6px var(--sheetcolor);
+}
+
+.sheet .backpack-tab .labels [data-sort-key] .sort-indicator {
+  font-size: 0.75em;
+  margin-left: 2px;
+}
+
+.sheet .backpack-tab .labels [data-sort-key].sort-active {
+  text-shadow: 0 0 6px var(--sheetcolor);
+}
+
+.sheet .backpack-tab .labels [data-sort-key] i {
+  cursor: pointer;
+}

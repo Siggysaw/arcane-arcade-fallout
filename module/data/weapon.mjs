@@ -180,7 +180,11 @@ export default class FalloutZeroItemWeapon extends FalloutZeroItemBase {
 
     const upgradeList = Object.values(this.upgrades)
     const actorData = this.parent?.actor?.system
-    const hasUpgrade = (search) => upgradeList.some((i) => i.name === search)
+    // Only count a slot as attached when it has an id - some weapons carry
+    // a pre-authored name/description in an unfilled slot (flavor text for
+    // a possible upgrade), which would otherwise match on name alone and
+    // grant that upgrade's automation even though nothing is attached.
+    const hasUpgrade = (search) => upgradeList.some((i) => i.id && i.name === search)
 
     const generateProperty = (propertyName, UUID, pack) => {
       const ID = UUID.split(".")

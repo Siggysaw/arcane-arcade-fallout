@@ -7,7 +7,7 @@
                 <div>Skill Bonus:</div>
                 <div class="value">{{ skillBonus }}</div>
             </div>
-            <div class="flex space-between">
+            <div class="flex space-between" data-tooltip="{{{ attackBonusTooltip }}}">
                 <div>Perks/Equipment Bonus:</div>
                 <div class="value">{{#Sum attackBonus bonus }}{{/Sum}}</div>
             </div>
@@ -206,7 +206,7 @@
                 <div>Formula:</div>
                 <div>{{ damage.formula }}</div>
             </div>
-            <div class="flex space-between">
+            <div class="flex space-between" data-tooltip="{{{ ../damageBonusTooltip }}}">
                 <div>Perk/Trait Bonus:</div>
                 <div>{{#GreaterThan ../damageBonus 1}}+{{else}}-{{/GreaterThan}} {{../damageBonus }}</div>
             </div>

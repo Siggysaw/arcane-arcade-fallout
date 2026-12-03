@@ -9,23 +9,31 @@
   </header>
 
   <section>
-    <div class="flex">
-      <div>
-        rank: 
+      <div class="flex">
+          <div>
+              Rank:
+          </div>
+          <div>
+              <input type="number" name="system.rank" value="{{system.rank}}" min="0" max="3" />
+          </div>
       </div>
-      <div>
-        <input type="number" name="system.rank" value="{{system.rank}}" min="0" max="3" />
+      <div class="flex">
+          <div>
+              Cost:
+          </div>
+          <div>
+              <input type="number" name="system.rank" value="{{system.cost}}" min="0" />
+          </div>
       </div>
-    </div>
-    <div class="flex">
-      <div>
-        type:
-      </div>
-      <div>
-        <select name="system.type">
-          {{selectOptions armorTypes selected=system.type valueAttr="id" labelAttr="label"}}
-        </select>
-    </div>
+      <div class="flex">
+          <div>
+              Type:
+          </div>
+          <div>
+              <select name="system.type">
+                  {{selectOptions armorTypes selected=system.type valueAttr="id" labelAttr="label"}}
+              </select>
+          </div>
   </section>
 
   {{!-- Sheet Tab Navigation --}}

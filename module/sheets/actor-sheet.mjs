@@ -6,6 +6,7 @@ import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
 import PerkListApplication from '../applications/components/perk-list.mjs'
 import ChemApplication from '../applications/components/chem-application.mjs'
+import { getLinkedEffects } from '../helpers/linked-effects.mjs'
 
 // Empowered Energy perk: bumps displayed weapon damage dice on the Combat tab per rank.
 function applyEmpoweredEnergy(item, ranks) {
@@ -76,10 +77,6 @@ export default class FalloutZeroActorSheet extends ActorSheet {
       return item;
     });
 
-    const carryLoadSetting = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'CarryLoad')
-    const CapsLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'CapsLoad')
-    const AmmoLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'AmmoLoad')
-    const JunkLoad = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'JunkLoad')
     const VaultTec = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'VaultTec')
     const Language = game.settings.get('core', 'language')
     const PlaySounds = game.settings.get(CONFIG.FALLOUTZERO.systemId, 'PlaySounds')
@@ -117,32 +114,13 @@ export default class FalloutZeroActorSheet extends ActorSheet {
       }
     }
 
-    // Calculate Carry Load
-    const packrat = actorData.items.find((i) => i.name == 'Pack Rat')
-    const capsLoad = CapsLoad ? Math.floor(actorData.system.caps / 50) : 0
-    actorData.system.carryLoad.base =
-      actorData.items.reduce((acc, item) => {
-        let { load = 0, quantity = 1 } = item.system
-        if (item.type === "armor" && item.system.itemEquipped === true) {
-          load = Math.floor(load / 2)
-        }
-        if (packrat && load < 3 && load > 1) {
-          load = 1
-        }
-        if (!AmmoLoad && item.type == "ammo" ||
-          !JunkLoad && item.type == "junkItem" ||
-          !JunkLoad && item.type == "material" ||
-          item.system.worn) {
-          load = 0
-        }
-        acc += Math.floor(load * quantity)
-        return Math.round(acc * 10) / 10
-      }, 0) + capsLoad
-
-    actorData.system.carryLoad.value =
-      actorData.system.carryLoad.base + actorData.system.carryLoad.modifiers
-    actorData.system.carryLoad.max =
-      actorData.system.carryLoad.baseMax + actorData.system.carryLoad.modifiersMax + actorData.system.carryLoad.manualMax
+    // Calculate Carry Load — shared with the Carry Load breakdown dialog so they always agree.
+    if (actorData.system.carryLoad) {
+      const carryLoad = this.actor.getCarryLoadBreakdown()
+      actorData.system.carryLoad.base = carryLoad.base
+      actorData.system.carryLoad.value = carryLoad.value
+      actorData.system.carryLoad.max = carryLoad.capacity.max
+    }
 
     // Fire-and-forget; don't block getData's synchronous return
     this._syncOverloadedCondition(actorData)
@@ -252,6 +230,55 @@ export default class FalloutZeroActorSheet extends ActorSheet {
   /** Organizes and classifies Items for Character sheets. */
   _prepareCharacterData() { }
 
+  /**
+   * Re-orders backpack rows per section (data-sort-group) using this._backpackSort.
+   * Default (no entry) is the rendered order, which is A–Z.
+   * @param {HTMLElement} root
+   * @param {string} [onlyGroup]  limit to one section
+   */
+  _applyBackpackSort(root, onlyGroup) {
+    if (!root) return
+    const headers = root.querySelectorAll('.backpack-tab .labels[data-sort-group]')
+    for (const header of headers) {
+      const group = header.dataset.sortGroup
+      if (onlyGroup && group !== onlyGroup) continue
+      const rows = [...root.querySelectorAll(`.backpack-tab .backpack-row[data-sort-group="${group}"]`)]
+      if (!rows.length) continue
+      // Remember the A–Z render order once per render so "default" can be restored.
+      rows.forEach((row, i) => { row.dataset.sortIndex ??= String(i) })
+
+      const state = this._backpackSort?.[group]
+      const byIndex = (a, b) => Number(a.dataset.sortIndex) - Number(b.dataset.sortIndex)
+      let sorted
+      if (!state) {
+        sorted = [...rows].sort(byIndex)
+      } else {
+        const value = (row) => Number(row.dataset[state.key === 'cost' ? 'sortCost' : 'sortLoad']) || 0
+        const sign = state.dir === 'asc' ? 1 : -1
+        sorted = [...rows].sort((a, b) => sign * (value(a) - value(b)) || byIndex(a, b))
+      }
+      // A section's rows are contiguous siblings (querySelectorAll returns them in DOM order),
+      // so re-insert them, in the new order, right where the section's first row was.
+      const parent = rows[0].parentElement
+      let ref = rows[0].previousSibling
+      for (const row of sorted) {
+        parent.insertBefore(row, ref ? ref.nextSibling : parent.firstChild)
+        ref = row
+      }
+
+      for (const cell of header.querySelectorAll('[data-sort-key]')) {
+        const active = state && cell.dataset.sortKey === state.key
+        cell.classList.toggle('sort-active', !!active)
+        cell.querySelector('.sort-indicator')?.remove()
+        if (active) {
+          const arrow = document.createElement('i')
+          arrow.className = `sort-indicator fas fa-caret-${state.dir === 'asc' ? 'up' : 'down'}`
+          cell.append(arrow)
+        }
+      }
+    }
+  }
+
   /** Organizes and classifies Items for Character sheets. */
   _prepareItems(context) {
     // Initialize containers.
@@ -310,8 +337,10 @@ export default class FalloutZeroActorSheet extends ActorSheet {
         applyEmpoweredEnergy(i, empoweredEnergyRanks)
         meleeWeapons.push(i)
       } else if (i.type === 'medicine') {
+        i.linkedEffects = getLinkedEffects(i.system.description)
         medicines.push(i)
       } else if (i.type === 'foodAnddrink') {
+        i.linkedEffects = getLinkedEffects(i.system.description)
         foodAnddrinks.push(i)
       } else if (i.type === 'ammo') {
         ammos.push(i)
@@ -320,6 +349,7 @@ export default class FalloutZeroActorSheet extends ActorSheet {
       } else if (i.type === 'trait') {
         traits.push(i)
       } else if (i.type === 'chem') {
+        i.linkedEffects = getLinkedEffects(i.system.description)
         chems.push(i)
       } else if (i.type === 'explosive') {
         explosives.push(i)
@@ -345,13 +375,13 @@ export default class FalloutZeroActorSheet extends ActorSheet {
     }
 
     // Assign and return
-    context.armorUpgrades = armorUpgrades
+    context.armorUpgrades = armorUpgrades.sort((a, b) => a.name.localeCompare(b.name))
     context.upgrades = upgrades
     context.gear = gear.sort((a, b) => a.name.localeCompare(b.name))
     context.features = features
     context.perks = perks.sort((a, b) => a.name.localeCompare(b.name))
     context.armors = armors.sort((a, b) => a.name.localeCompare(b.name))
-    context.powerArmors = powerArmors
+    context.powerArmors = powerArmors.sort((a, b) => a.name.localeCompare(b.name))
     context.medicines = medicines.sort((a, b) => a.name.localeCompare(b.name))
     context.foodAnddrinks = foodAnddrinks.sort((a, b) => a.name.localeCompare(b.name))
     context.ammos = ammos.sort((a, b) => a.name.localeCompare(b.name))
@@ -365,11 +395,11 @@ export default class FalloutZeroActorSheet extends ActorSheet {
     context.conditions = conditions
     context.properties = properties
     context.backgrounds = backgrounds
-    context.explosives = explosives.map((weapon) => {
+    context.explosives = explosives.sort((a, b) => a.name.localeCompare(b.name)).map((weapon) => {
       weapon.system.thrown = this.actor.system.abilities['str'].value * weapon.system.range.short
       return weapon
     })
-    context.miscItems = miscItems
+    context.miscItems = miscItems.sort((a, b) => a.name.localeCompare(b.name))
     context.rangedWeapons = rangedWeapons.map((weapon) => {
       if (!weapon.system.ammo.assigned) {
         this.actor.updateEmbeddedDocuments('Item', [
@@ -391,8 +421,12 @@ export default class FalloutZeroActorSheet extends ActorSheet {
         ? weapon.system.upgrades
         : Object.values(weapon.system.upgrades ?? {})
 
+      // A slot only counts as "attached" when it actually has an id - some
+      // weapons carry a pre-authored name/description in an unfilled slot
+      // (e.g. flavor text describing a possible upgrade), so matching on
+      // name alone can report an upgrade as attached when it isn't.
       const hasUpgrade = (id, name) =>
-        weaponUpgrades.some((u) => u._id === id || u.name === name)
+        weaponUpgrades.some((u) => u.id && (u.id === id || u.name === name))
 
       // Improved Rifling: +50% range, rounded down
       if (hasUpgrade('xhcMsfGAUDODb21A', 'Improved Rifling')) {
@@ -934,6 +968,28 @@ export default class FalloutZeroActorSheet extends ActorSheet {
       }
     })
 
+    // Commander perk: open a dialog to pick an in-combat ally to command.
+    // The dialog (CommanderDialog) handles the AP cost, the AP grant, and the
+    // turn jump; the revert-on-next-turn half lives in registerHooks.mjs.
+    html.on('click', '[data-commander-command]', (ev) => {
+      const combat = game.combat
+      if (!combat) {
+        ui.notifications.warn('There is no active combat to command into.')
+        return
+      }
+
+      const targets = combat.combatants
+        .filter((c) => c.actor && c.actor.type === 'character' && c.actor.id !== this.actor.id)
+        .map((c) => c.actor)
+
+      if (!targets.length) {
+        ui.notifications.warn('No other player characters are in the current combat.')
+        return
+      }
+
+      new game.falloutzero.applications.components.CommanderDialog(this.actor, targets).render(true)
+    })
+
     //show rule information
     html.on('click', '[data-condition]', (ev) => {
       const condition = ev.currentTarget.dataset.condition
@@ -1036,6 +1092,44 @@ export default class FalloutZeroActorSheet extends ActorSheet {
     // Carry Load Breakdown
     html.on('click', '[data-inspect-carryload]', (ev) => {
       this.actor.inspectCarryload()
+    })
+
+    // Backpack: click a section's cost / load header to sort high→low, again for low→high,
+    // a third time (or click Name) to go back to A–Z. Sort state survives sheet re-renders.
+    html.on('click', '.backpack-tab .labels [data-sort-key]', (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      const header = ev.currentTarget.closest('[data-sort-group]')
+      const group = header?.dataset.sortGroup
+      if (!group) return
+      const key = ev.currentTarget.dataset.sortKey
+      this._backpackSort ??= {}
+      const current = this._backpackSort[group]
+      if (key === 'name' || (current?.key === key && current.dir === 'asc')) {
+        delete this._backpackSort[group]
+      } else if (current?.key === key) {
+        this._backpackSort[group] = { key, dir: 'asc' }
+      } else {
+        this._backpackSort[group] = { key, dir: 'desc' }
+      }
+      this._applyBackpackSort(html[0], group)
+    })
+    this._applyBackpackSort(html[0])
+
+    // Chem / medicine linked effects (Psychosis, Psycho Addict, ...): click opens the linked item.
+    html.on('click', '.linked-effects [data-linked-uuid]', async (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      const doc = await fromUuid(ev.currentTarget.dataset.linkedUuid)
+      doc?.sheet?.render(true)
+    })
+    // Links without a useful tooltip of their own get the linked item's description on first hover.
+    html.on('pointerenter', '.linked-effects [data-needs-tooltip]', async (ev) => {
+      const el = ev.currentTarget
+      el.removeAttribute('data-needs-tooltip')
+      const doc = await fromUuid(el.dataset.linkedUuid)
+      const description = doc?.system?.description
+      if (description) el.dataset.tooltip = `<strong>${doc.name}</strong><br />${description}`
     })
 
     // Limb Clicked On
@@ -1319,6 +1413,9 @@ export default class FalloutZeroActorSheet extends ActorSheet {
         case 'trait':
           this._onItemDeleteTrait(item)
           break
+        case 'perk':
+          this._onItemDeletePerk(item)
+          break
         case 'background':
           return new Dialog({
             title: `Delete background ${item.name}`,
@@ -1451,6 +1548,15 @@ export default class FalloutZeroActorSheet extends ActorSheet {
       itemData.system.itemEquipped = false
     }
     super._onDropItemCreate(itemData)
+
+    // Make it Double grants an extra Karma Cap, same mechanism as the Gifted
+    // trait's addCap()/removeCap() pair below - perks go through this
+    // immediate-create path (they're in QUANTITY_DIALOG_EXCLUDED_TYPES),
+    // traits go through _onDropItemCreateTrait, so this needed its own hook
+    // rather than reusing Gifted's.
+    if (itemData.name === 'Make it Double') {
+      this.actor.addCap()
+    }
   }
 
   async _onDropItemCreateWithQuantity(itemData) {
@@ -1556,6 +1662,12 @@ export default class FalloutZeroActorSheet extends ActorSheet {
 
   _onItemDeleteTrait(itemData) {
     if (itemData.name === 'Gifted') {
+      this.actor.removeCap()
+    }
+  }
+
+  _onItemDeletePerk(itemData) {
+    if (itemData.name === 'Make it Double') {
       this.actor.removeCap()
     }
   }

@@ -1,0 +1,116 @@
+<div class="carry-load pipboy-frame">
+    {{!-- ============ Summary ============ --}}
+    <section class="cl-summary cl-status-{{status.key}}">
+        <div class="cl-readout">
+            <div class="cl-eyebrow">Current Load</div>
+            <div class="cl-big"><span class="cl-value">{{valueLabel}}</span><span class="cl-sep">/</span><span class="cl-max">{{capacity.max}}</span></div>
+            <div class="cl-status-badge">{{status.label}}</div>
+        </div>
+        <div class="cl-meter" data-tooltip="Bar runs to {{capacity.max}} × 2 — the Heavily Encumbered line">
+            <div class="cl-meter-fill" style="width: {{fillPercent}}%"></div>
+            <div class="cl-meter-tick" style="left: {{maxTickPercent}}%" data-tooltip="Max load ({{capacity.max}})"></div>
+        </div>
+        <div class="cl-hint">
+            {{#if isOk}}{{remainingLabel}} load to spare before Encumbered{{/if}}
+            {{#if isEncumbered}}Drop {{remainingLabel}} load to be Unencumbered{{/if}}
+            {{#if isHeavy}}Drop {{remainingLabel}} load to be Unencumbered{{/if}}
+        </div>
+    </section>
+
+    <div class="carry-load-body">
+        {{!-- ============ The math ============ --}}
+        <section class="cl-math">
+            <div class="cl-card">
+                <h3><i class="fas fa-weight-hanging"></i> Load</h3>
+                <div class="cl-line"><span>Items</span><span>{{itemsTotalLabel}}</span></div>
+                {{#if caps.counted}}
+                <div class="cl-line" data-tooltip="1 load per 50 caps">
+                    <span>Caps ({{caps.count}})</span><span>{{caps.totalLabel}}</span>
+                </div>
+                {{/if}}
+                {{#each loadModifiers as |mod|}}
+                <div class="cl-line cl-mod{{#if mod.residual}} cl-residual{{/if}}"{{#if mod.residual}} data-tooltip="Modifiers from Active Effects or anything else not tracked by the system"{{/if}}>
+                    <span>{{mod.label}}</span><span>{{mod.amountLabel}}</span>
+                </div>
+                {{/each}}
+                <div class="cl-line cl-total"><span>Current load</span><span>{{valueLabel}}</span></div>
+            </div>
+
+            <div class="cl-card">
+                <h3><i class="fas fa-dumbbell"></i> Capacity</h3>
+                <div class="cl-line"><span>Strength {{capacity.strength}} × 10</span><span>{{capacity.baseMax}}</span></div>
+                {{#each capacity.modifiers as |mod|}}
+                <div class="cl-line cl-mod{{#if mod.residual}} cl-residual{{/if}}"{{#if mod.residual}} data-tooltip="Modifiers from Active Effects or anything else not tracked by the system"{{/if}}>
+                    <span>{{mod.label}}</span><span>{{mod.amountLabel}}</span>
+                </div>
+                {{/each}}
+                {{#if hasManualMax}}
+                <div class="cl-line cl-mod"><span>Manual adjustment</span><span>{{capacity.manualMaxLabel}}</span></div>
+                {{/if}}
+                <div class="cl-line cl-total"><span>Max load</span><span>{{capacity.max}}</span></div>
+            </div>
+        </section>
+
+        {{!-- ============ Items by category ============ --}}
+        <section class="cl-items">
+            <div class="cl-row cl-head">
+                <span class="cl-col-name">Item</span>
+                <span class="cl-col-num" data-tooltip="Quantity">Qty</span>
+                <span class="cl-col-num" data-tooltip="Load per item, after adjustments">Each</span>
+                <span class="cl-col-num" data-tooltip="Load counted toward your total">Total</span>
+            </div>
+            {{#each categories as |cat|}}
+            <div class="cl-category">
+                <div class="cl-category-head">
+                    <span><i class="{{cat.icon}}"></i> {{cat.label}}</span>
+                    <span class="cl-category-total">{{cat.totalLabel}} <small>({{cat.percent}}%)</small></span>
+                </div>
+                {{#each cat.items as |item|}}
+                <div class="cl-row cl-item{{#if item.adjusted}} cl-adjusted{{/if}}" data-action="openItem" data-item-id="{{item.id}}">
+                    <span class="cl-col-name">
+                        <img src="{{item.img}}" alt="" />
+                        <span class="cl-name-text">
+                            {{item.name}}
+                            {{#each item.notes as |note|}}<small class="cl-note"><i class="fas fa-circle-info"></i> {{note}}</small>{{/each}}
+                        </span>
+                    </span>
+                    <span class="cl-col-num">{{item.quantity}}</span>
+                    <span class="cl-col-num">{{item.unitLoadLabel}}</span>
+                    <span class="cl-col-num cl-strong">{{item.totalLabel}}</span>
+                </div>
+                {{/each}}
+            </div>
+            {{else}}
+            <div class="cl-empty">Nothing in the inventory has load.</div>
+            {{/each}}
+        </section>
+
+        {{!-- ============ Not counted ============ --}}
+        {{#if uncountedCount}}
+        <details class="cl-uncounted">
+            <summary>Not counted ({{uncountedCount}}) <small>— items with load that add nothing to your total</small></summary>
+            {{#each uncounted as |item|}}
+            <div class="cl-row cl-item" data-action="openItem" data-item-id="{{item.id}}">
+                <span class="cl-col-name">
+                    <img src="{{item.img}}" alt="" />
+                    <span class="cl-name-text">
+                        {{item.name}}
+                        <small class="cl-note">{{item.excludedReason}}</small>
+                    </span>
+                </span>
+                <span class="cl-col-num">{{item.quantity}}</span>
+                <span class="cl-col-num">{{item.unitLoadLabel}}</span>
+                <span class="cl-col-num">0</span>
+            </div>
+            {{/each}}
+        </details>
+        {{/if}}
+
+        <footer class="cl-footer">
+            {{#if exact}}Exact load is on — totals keep one decimal.{{else}}Each item's total is rounded down.{{/if}}
+            {{#unless settings.ammoLoad}} Ammo has no load.{{/unless}}
+            {{#unless settings.junkLoad}} Junk &amp; materials have no load.{{/unless}}
+            {{#unless settings.capsLoad}} Caps have no load.{{/unless}}
+        </footer>
+    </div>
+</div>

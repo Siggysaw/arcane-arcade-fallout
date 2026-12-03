@@ -6,15 +6,15 @@
 <div class="grid grid-2col backpack-tab">
     <div class="left segment pb-accent-border">
         <h3>Weapons</h3>
-        <div class="grid grid-20col labels">
+        <div class="grid grid-20col labels" data-sort-group="weapons">
             <i class="fas fa-tshirt"></i>
-            <div class="grid-span-10">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+            <div class="grid-span-10" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-3"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-3" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>
         {{#each rangedWeapons as |item id|}}
-    <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+    <div class="grid grid-20col backpack-row" data-sort-group="weapons" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
         <div>
             <i data-equipToggle data-item-id="{{ item._id}}"
                class="pointer {{#if system.itemEquipped}}
@@ -31,7 +31,7 @@
     </div>
         {{/each}}
         {{#each meleeWeapons as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="weapons" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div>
                 <i data-equipToggle data-item-id="{{ item._id}}"
                    class="pointer {{#if system.itemEquipped}}
@@ -46,15 +46,15 @@
         </div>
         {{/each}}
         <h3>Ammunition</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-11">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="ammo">
+            <div class="grid-span-11" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-3"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-3" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>
         {{#each ammos as |item id|}}
         {{#GreaterThan item.system.quantity 1}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="ammo" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div class="grid-span-11 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-3">{{item.system.cost}}</div>
             <div class="grid-span-3">{{item.system.quantity}}</div>
@@ -63,15 +63,15 @@
         {{/GreaterThan}}
         {{/each}}
         {{#if explosives}}<h3>Explosives</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-11">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="explosives">
+            <div class="grid-span-11" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-3"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-3" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>
         {{/if}}
         {{#each explosives as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="explosives" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div class="grid-span-11 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-3">{{item.system.cost}}</div>
             <div class="grid-span-3">{{item.system.quantity}}</div>
@@ -81,15 +81,15 @@
     </div>
     <div class="right segment pb-accent-border">
         <h3>Gear</h3>
-        <div class="grid grid-20col labels">
+        <div class="grid grid-20col labels" data-sort-group="gear">
             <i class="fas fa-tshirt"></i>
-            <div class="grid-span-10">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+            <div class="grid-span-10" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-3"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-3" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>
         {{#each armors as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}" data-tooltip="{{#each item.system.upgrade.slots as |slot|}}<div>{{slot.name}}</div> {{/each}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="gear" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}" data-tooltip="{{#each item.system.upgrade.slots as |slot|}}<div>{{slot.name}}</div> {{/each}}">
             <div>
                 <i data-equipToggle data-item-id="{{ item._id}}"
                    class="pointer {{#if system.itemEquipped}}
@@ -103,7 +103,7 @@
         </div>
         {{/each}}
         {{#each powerArmors as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="gear" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div>
                 <i data-equipToggle data-item-id="{{ item._id}}"
                    class="pointer {{#if system.itemEquipped}}
@@ -117,7 +117,7 @@
         </div>
         {{/each}}
         {{#each miscItems as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="gear" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div>
                 <i data-equipToggle data-item-id="{{ item._id}}"
                    class="pointer {{#if system.worn}}
@@ -130,9 +130,17 @@
             <div class="grid-span-3" data-tooltip="Qty ({{item.system.quantity}}) x Load ({{item.system.load}})">{{#Multiply item.system.load item.system.quantity}}{{/Multiply}}</div>
         </div>
         {{/each}}
-        {{#if armorUpgrades}}<h3>Armor upgrades</h3>{{/if}}
+        {{#if armorUpgrades}}<h3>Armor upgrades</h3>
+        <div class="grid grid-20col labels" data-sort-group="armorUpgrades">
+            <i class="fas fa-tshirt"></i>
+            <div class="grid-span-10" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon"src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+            <div class="grid-span-3">#</div>
+            <div class="grid-span-3" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
+        </div>
+        {{/if}}
         {{#each armorUpgrades as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="armorUpgrades" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div>
                 <i class="pointer {{#if system.equipped}} far fa-check-circle{{else}}far fa-circle{{/if}}">
                 </i>
@@ -147,72 +155,90 @@
     </div>
 <div class="grid grid-2col backpack-tab">
     <div class="left segment pb-accent-border">
-        <h3>Consumables</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-7">Name</div>
-            <div class="grid-span-2 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        {{#if foodAnddrinks}}<h3>Food/Drinks</h3>{{/if}}
+        <div class="grid grid-20col labels" data-sort-group="food">
+            <div class="grid-span-7" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-2 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-2">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
             <div class="grid-span-6"></div>
         </div>
+
         {{#each foodAnddrinks as |item id|}}
-        {{#if foodAnddrinks}}<h3>Food/Drinks</h3>{{/if}}
-        <div class="grid grid-20col backpack-row">
+        <div class="grid grid-20col backpack-row" data-sort-group="food" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}">
             <div class="grid-span-7 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true" data-tooltip="{{item.system.description}}">{{item.name}}</li></div>
             <div class="grid-span-2">{{item.system.cost}}</div>
             <div class="grid-span-2">{{item.system.quantity}}</div>
             <div class="grid-span-2" data-tooltip="Qty ({{item.system.quantity}}) x Load ({{item.system.load}})">{{#Multiply item.system.load item.system.quantity}}{{/Multiply}}</div>
-            <div class="grid-span-6 description" data-tooltip="{{item.system.description}}">Details</div>
+            <div class="grid-span-6 linked-effects">
+                {{#each item.linkedEffects as |effect|}}
+                <img class="linked-effect" src="{{effect.img}}" alt="{{effect.name}}" data-linked-uuid="{{effect.uuid}}" data-tooltip="{{effect.tooltip}}" {{#if effect.needsTooltip}} data-needs-tooltip{{/if}} />
+                {{else}}
+                <i class="linked-effect linked-effect-info fas fa-info" data-tooltip="{{item.system.description}}" aria-label="Details"></i>
+                {{/each}}
+            </div>
         </div>
         {{/each}}
         {{#if chems}}<h3>CHEMS</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-7">Name</div>
-            <div class="grid-span-2 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="chems">
+            <div class="grid-span-7" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-2 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-2">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
             <div class="grid-span-6"></div>
         </div>
         {{#each chems as |item id|}}
-        <div class="grid grid-20col backpack-row">
+        <div class="grid grid-20col backpack-row" data-sort-group="chems" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}">
             <div class="grid-span-7 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-2">{{item.system.cost}}</div>
             <div class="grid-span-2">{{item.system.quantity}}</div>
             <div class="grid-span-2" data-tooltip="Qty ({{item.system.quantity}}) x Load ({{item.system.load}})">{{#Multiply item.system.load item.system.quantity}}{{/Multiply}}</div>
-            <div data-tooltip="{{item.system.description}}" class="grid-span-6 description">Details</div>
+            <div class="grid-span-6 linked-effects">
+                {{#each item.linkedEffects as |effect|}}
+                <img class="linked-effect" src="{{effect.img}}" alt="{{effect.name}}" data-linked-uuid="{{effect.uuid}}" data-tooltip="{{effect.tooltip}}" {{#if effect.needsTooltip}} data-needs-tooltip{{/if}} />
+                {{else}}
+                <i class="linked-effect linked-effect-info fas fa-info" data-tooltip="{{item.system.description}}" aria-label="Details"></i>
+                {{/each}}
+            </div>
         </div>
         {{/each}}
         {{/if}}
         {{#if medicines}}<h3>MEDICINE</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-7">Name</div>
-            <div class="grid-span-2 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="medicines">
+            <div class="grid-span-7" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-2 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-2">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
             <div class="grid-span-6"></div>
         </div>
         {{#each medicines as |item id|}}
-        <div class="grid grid-20col backpack-row">
+        <div class="grid grid-20col backpack-row" data-sort-group="medicines" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}">
             <div class="grid-span-7 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-2">{{item.system.cost}}</div>
             <div class="grid-span-2">{{item.system.quantity}}</div>
             <div class="grid-span-2" data-tooltip="Qty ({{item.system.quantity}}) x Load ({{item.system.load}})">{{#Multiply item.system.load item.system.quantity}}{{/Multiply}}</div>
-            <div data-tooltip="{{item.system.description}}" class="grid-span-6 description">Details</div>
+            <div class="grid-span-6 linked-effects">
+                {{#each item.linkedEffects as |effect|}}
+                <img class="linked-effect" src="{{effect.img}}" alt="{{effect.name}}" data-linked-uuid="{{effect.uuid}}" data-tooltip="{{effect.tooltip}}" {{#if effect.needsTooltip}} data-needs-tooltip{{/if}} />
+                {{else}}
+                <i class="linked-effect linked-effect-info fas fa-info" data-tooltip="{{item.system.description}}" aria-label="Details"></i>
+                {{/each}}
+            </div>
         </div>
         {{/each}}
         {{/if}}
     </div>
     <div class="right segment pb-accent-border">
         <div><button class="crafting-button uppercase" type="button" data-crafting-bench><i class="fas fa-wrench"></i> Crafting Bench</button></div>
-        {{#if chems}}<h3>Junk Items</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-12">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        {{#if junk}}<h3>Junk Items</h3>
+        <div class="grid grid-20col labels" data-sort-group="junk">
+            <div class="grid-span-12" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>{{/if}}
         {{#each junk as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="junk" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div class="grid-span-12 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-3">{{item.system.cost}}</div>
             <div class="grid-span-3">{{item.system.quantity}}</div>
@@ -220,14 +246,14 @@
         </div>
         {{/each}}
         {{#if gear}}<h3>Key Items</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-12">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="keyItems">
+            <div class="grid-span-12" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>{{/if}}
         {{#each gear as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="keyItems" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div class="grid-span-12 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-3">{{item.system.cost}}</div>
             <div class="grid-span-3">{{item.system.quantity}}</div>
@@ -235,14 +261,14 @@
         </div>
         {{/each}}
         {{#if materials}}<h3>Materials</h3>
-        <div class="grid grid-20col labels">
-            <div class="grid-span-12">Name</div>
-            <div class="grid-span-3 caps-icon icon"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
+        <div class="grid grid-20col labels" data-sort-group="materials">
+            <div class="grid-span-12" data-sort-key="name" data-tooltip="Sort A–Z">Name</div>
+            <div class="grid-span-3 caps-icon icon" data-sort-key="cost" data-tooltip="Sort by cost"><img class="custom-icon" src="/systems/arcane-arcade-fallout/assets/caps.webp" /></div>
             <div class="grid-span-3">#</div>
-            <div class="grid-span-2"><i class="fas fa-weight-hanging"></i></div>
+            <div class="grid-span-2" data-sort-key="load" data-tooltip="Sort by load"><i class="fas fa-weight-hanging"></i></div>
         </div>
         {{#each materials as |item id|}}
-        <div class="grid grid-20col backpack-row" data-item-id="{{item._id}}">
+        <div class="grid grid-20col backpack-row" data-sort-group="materials" data-sort-name="{{item.name}}" data-sort-cost="{{item.system.cost}}" data-sort-load="{{Multiply item.system.load item.system.quantity}}" data-item-id="{{item._id}}">
             <div class="grid-span-12 context-menu" data-item-id="{{item._id}}"><li class="item" data-item-id="{{ item._id }}" draggable="true">{{item.name}}</li></div>
             <div class="grid-span-3">{{item.system.cost}}</div>
             <div class="grid-span-3">{{item.system.quantity}}</div>
