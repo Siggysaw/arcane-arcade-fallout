@@ -1431,7 +1431,21 @@ FALLOUTZERO.craftingItemTypes = [
 ]
 
 // Item types with a decay bar, so the Repair Bench can act on them; powerArmor is excluded.
-FALLOUTZERO.repairableTypes = ['armor', 'meleeWeapon', 'rangedWeapon']
+FALLOUTZERO.repairableTypes = ['armor', 'powerArmor', 'meleeWeapon', 'rangedWeapon']
+
+// Power Armor repair (rulebook v2.1, Power Armor > Repair): fixed materials, a Crafting check against the
+// armor's own Repair DC (system.repairDC.value), 15 minutes. Table ruling: each attempt (one set of
+// materials) repairs 1 level of condition. The Power Armor Master perk spends one less of each material.
+FALLOUTZERO.powerArmorRepair = {
+  materials: [
+    { name: 'Steel', quantity: 5 },
+    { name: 'Circuitry', quantity: 3 },
+    { name: 'Aluminum', quantity: 3 },
+    { name: 'Adhesive', quantity: 3 },
+  ],
+  minutesPerLevel: 15,
+  masterPerk: 'Power Armor Master',
+}
 
 FALLOUTZERO.packsWithCraftables = [
   'arcane-arcade-fallout.armor',

@@ -42,6 +42,7 @@
 {{#if item.system.itemEquipped}}
 <div class="grid grid-20col combat-tab pb-accent-border" data-item-id="{{ item._id }}" draggable="true">
     <div class="grid-span-5 weapon-identity armor-identity context-menu" data-item-id="{{ item._id }}">
+        <div>{{#if (Equals item.system.decay 0)}}<span data-tooltip="0 condition: inoperable — the wearer must exit the armor">[BROKEN]</span>{{else if item.system.broken}}[BROKEN]{{/if}}</div>
         <div data-tooltip="{{item.name}}" class="weapon-name">{{item.name}}</div>
     </div>
     <div class="armor-stats grid-span-3">
@@ -62,14 +63,14 @@
                     data-field="item.system.decay"
                     data-fieldvalue="{{item.system.decay}}"
                     data-weapon-id="{{ item._id }}"
-                    class="edit-icon  fas fa-minus-square nobackground">
+                    class="edit-icon always-visible  fas fa-minus-square nobackground">
             </i>
             <span data-tooltip="CND">{{ item.system.decay }}</span>
             <i data-add-decay
                data-field="item.system.decay"
                data-fieldvalue="{{item.system.decay}}"
                data-weapon-id="{{ item._id }}"
-               class="edit-icon  fas fa-plus-square nobackground">
+               class="edit-icon always-visible  fas fa-plus-square nobackground">
             </i>
             <progress data-tooltip="{{item.system.decay}} out of 10"
                       class="statusbar decay-bar"
@@ -94,14 +95,14 @@
                data-field="item.system.decay"
                data-fieldvalue="{{item.system.decay}}"
                data-weapon-id="{{ item._id }}"
-               class="edit-icon  fas fa-minus-square nobackground">
+               class="edit-icon always-visible  fas fa-minus-square nobackground">
         </i>
         <span data-tooltip="CND">{{ item.system.decay }}</span>
         <i data-add-decay
            data-field="item.system.decay"
            data-fieldvalue="{{item.system.decay}}"
            data-weapon-id="{{ item._id }}"
-           class="edit-icon  fas fa-plus-square nobackground">
+           class="edit-icon always-visible  fas fa-plus-square nobackground">
         </i>
         <progress data-tooltip="{{item.system.decay}} out of 10"
                   class="statusbar decay-bar"

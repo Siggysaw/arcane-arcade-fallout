@@ -6,10 +6,9 @@ const { HandlebarsApplicationMixin, ApplicationV2 } = foundry.applications.api;
 
 const REPAIR_CATEGORY_LABELS = {
   armor: 'Armor',
+  powerArmor: 'Power Armor',
   meleeWeapon: 'Melee Weapons',
   rangedWeapon: 'Ranged Weapons',
-  armor:'Armor',
-  powerArmor: 'Power Armor',
 }
 
 /** Resolves the concrete materials list a repair will consume, for fixed or pool requirements. */
@@ -35,7 +34,13 @@ async function applyRepairResult({ actor, item, requirements, selectedMaterials,
   )
 
   let flavor
-  if (success) {
+  if (success && requirements.powerArmor) {
+    const newDecay = Math.min(10, item.system.decay + 1)
+    await item.update({ 'system.decay': newDecay })
+    flavor = requirements.itemBroken
+      ? `Repair successful — ${item.name} is operable again (now ${newDecay}/10).`
+      : `Repair successful — ${item.name} restored by 1 level of decay (now ${newDecay}/10).`
+  } else if (success) {
     const newDecay = requirements.broken ? 5 : Math.min(10, item.system.decay + 1)
     await item.update({ 'system.decay': newDecay })
     flavor = requirements.broken

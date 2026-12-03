@@ -391,11 +391,13 @@ export default class FalloutZeroItem extends Item {
 
   /** Computed from decay rather than a hand-set flag, so it can't drift out of sync. */
   get isBroken() {
+    // Power Armor at 0 condition is inoperable (the wearer has to exit it) — shown as [BROKEN] like armor.
     return this.system.decay === 0
   }
 
   /** Resolves this item's current repair cost: bonus, time, and materials (fixed or pool mode). */
   getRepairRequirements() {
+    if (this.type === 'powerArmor') return this._powerArmorRepairRequirements()
     const authored = this.system.repair
     const broken = this.isBroken
 
@@ -427,6 +429,30 @@ export default class FalloutZeroItem extends Item {
       slots: weaponTable?.slots ?? 2,
       time: weaponTable ? { ...weaponTable.time } : { value: 5, unit: 'minutes' },
     }, broken)
+  }
+
+  /**
+   * Power Armor: one set of fixed materials repairs exactly 1 level of condition per attempt, against the
+   * armor's own Repair DC, in 15 minutes. Broken Power Armor (0 condition) costs the same — no x5 — and a
+   * success brings it back to 1, operable again.
+   */
+  _powerArmorRepairRequirements() {
+    const rules = CONFIG.FALLOUTZERO.powerArmorRepair
+    const dc = Number(this.system.repairDC?.value) || 16
+    const master = !!this.actor?.items?.find((i) => i.name === rules.masterPerk)
+    const materials = rules.materials.map((m) => ({ ...m, quantity: Math.max(0, m.quantity - (master ? 1 : 0)) }))
+    return {
+      mode: 'fixed',
+      powerArmor: true,
+      bonus: dc - 10,
+      dc,
+      materials,
+      time: { value: rules.minutesPerLevel, unit: 'minutes' },
+      // `broken` drives the generic x5 cost / restore-to-5 rules, which don't apply to Power Armor.
+      broken: false,
+      itemBroken: this.isBroken,
+      masterPerk: master,
+    }
   }
 
   _fixedRepairRequirements({ bonus, materials, time }, broken) {

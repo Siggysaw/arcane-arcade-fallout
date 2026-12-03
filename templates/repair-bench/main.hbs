@@ -21,6 +21,17 @@
             </ul>
         </section>
 
+        {{#if requirements.powerArmor}}
+        <section>
+            {{#if requirements.itemBroken}}
+            <p class="repair-pool-hint">This Power Armor is <strong>BROKEN</strong> &mdash; inoperable, its wearer has to exit it. A successful repair restores 1 level of condition and makes it operable again.</p>
+            {{else}}
+            <p class="repair-pool-hint">Each repair attempt fixes 1 level of condition.</p>
+            {{/if}}
+            {{#if requirements.masterPerk}}<p class="repair-pool-hint">Power Armor Master: one less of each material.</p>{{/if}}
+        </section>
+        {{/if}}
+
         {{#if (Equals requirements.mode "pool")}}
         <section>
             <h5>Materials</h5>
