@@ -441,8 +441,9 @@ export default class FalloutZeroActorSheet extends ActorSheet {
         weapon.system.range.long = Math.floor(weapon.system.range.long * 4)
       }
 
-      // Improved Clip Size: +3 max ammo capacity modifier
-      if (hasUpgrade("xhcMsfGAUDODb21A", 'Increased Clip Size')) {
+      // Increased Clip Size: +3 max ammo capacity modifier (display copy only; reload adds the same +3).
+      // Must use Increased Clip Size's own id — this used to reuse Improved Rifling's id by mistake.
+      if (hasUpgrade('rkxB8mwE7dmAbkz5', 'Increased Clip Size')) {
         weapon.system.ammo.capacity.maxModifier += 3
       }
       weapon.hasScope = hasUpgrade("93x1B0s4pS2DYddd", 'Scope')

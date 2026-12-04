@@ -1342,8 +1342,13 @@ export default class FalloutZeroActor extends Actor {
       ? weapon.system.upgrades
       : Object.values(weapon.system.upgrades ?? {})
 
+    // Same rule as the sheet: a slot only counts as attached when it has an id (unfilled slots can
+    // carry a pre-authored name). Upgrade slots store `id`; `_id` kept as a fallback.
     const hasWeaponUpgrade = (id, name) =>
-      weaponUpgrades.some((u) => u._id === id || u.name === name)
+      weaponUpgrades.some((u) => {
+        const uid = u.id ?? u._id
+        return !!uid && (uid === id || u.name === name)
+      })
 
     // Manually Reloaded?
     const manualReloadProperty = weapon.system.description.includes('Manual Reload')
@@ -1392,13 +1397,13 @@ export default class FalloutZeroActor extends Actor {
     }
     const ammoID = ammoFound._id
 
-    if (hasWeaponUpgrade("xhcMsfGAUDODb21A", 'Increased Clip Size')) {
-      weapon.system.ammo.capacity.maxModifier += 3
-    }
+    // Increased Clip Size: +3 capacity. Computed locally (adding it onto the weapon's data stacked
+    // another +3 on every reload click until the next data refresh).
+    const clipBonus = hasWeaponUpgrade('rkxB8mwE7dmAbkz5', 'Increased Clip Size') ? 3 : 0
 
     const currentMag = weapon.system.ammo.capacity.value
 
-    let capacity = weapon.system.ammo.capacity.max + weapon.system.ammo.capacity.maxModifier
+    let capacity = weapon.system.ammo.capacity.max + weapon.system.ammo.capacity.maxModifier + clipBonus
     // Already Reloaded?
     if (currentMag == capacity) {
       ui.notifications.warn(`Weapon capacity is already at max`)
