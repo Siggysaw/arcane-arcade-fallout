@@ -6,6 +6,7 @@ import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
 import PerkListApplication from '../applications/components/perk-list.mjs'
 import ChemApplication from '../applications/components/chem-application.mjs'
+import { getSprintApCost } from '../helpers/movement.mjs'
 import { getLinkedEffects } from '../helpers/linked-effects.mjs'
 
 // Empowered Energy perk: bumps displayed weapon damage dice on the Combat tab per rank.
@@ -732,11 +733,12 @@ export default class FalloutZeroActorSheet extends ActorSheet {
         },
       },
       {
-        name: 'Sprint 50 Ft In a Line (5 AP)',
+        // Savage Sprint perk: sprinting costs 3 AP instead of 5
+        name: `Sprint 50 Ft In a Line (${getSprintApCost(this.actor)} AP)`,
         icon: '<i class=""></i>',
         condition: (element) => element.closest('.combat-menu'),
         callback: (element) => {
-          this.actor.applyApCost(5)
+          this.actor.applyApCost(getSprintApCost(this.actor))
         },
       }, {
         name: 'Use Med/Chem (4 AP)',

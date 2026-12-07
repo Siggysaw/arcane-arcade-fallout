@@ -216,7 +216,7 @@ export function registerHooks() {
     }
 
     // Get total cost
-    let passedApCost = getApCost(movement.passed.cost)
+    let passedApCost = getApCost(movement.passed.cost, token.actor)
     let pendingWaypoints = movement.pending.waypoints
     let pendingApCost = 0
     let multiplier = 1
@@ -228,7 +228,7 @@ export function registerHooks() {
 
     while (pendingWaypoints.length) {
       const waypointGroup = getLastWaypointGroup(pendingWaypoints)
-      pendingApCost += sumWaypoints(waypointGroup)
+      pendingApCost += sumWaypoints(waypointGroup, token.actor)
       pendingWaypoints = pendingWaypoints.slice(waypointGroup.length)
     }
 
@@ -246,12 +246,12 @@ export function registerHooks() {
       encumbered && !hoarder && !heavyWeight ? multiplier += 1 : ''
       heavilyEncumbered ? multiplier += 2 : ''
 
-      token.actor.applyApCost(getApCost(movement.passed.cost) * multiplier)
+      token.actor.applyApCost(getApCost(movement.passed.cost, token.actor) * multiplier)
     } else {
       // If undo movement, restore AP
       try {
         const waypointGroup = getLastWaypointGroup(movement.history.recorded.waypoints)
-        const historyApCost = sumWaypoints(waypointGroup)
+        const historyApCost = sumWaypoints(waypointGroup, token.actor)
 
         const currentAp = token.actor.system.actionPoints.value
         token.actor.update({

@@ -1,5 +1,6 @@
 import { FALLOUTZERO } from '../config.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
+import { getIntoxicationEffects } from '../helpers/intoxication.mjs'
 
 export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -312,6 +313,26 @@ export default class FalloutZeroActor extends foundry.abstract.TypeDataModel {
 
     this.applyArmorUpgrades()
     this.applyPowerArmorUpgrades()
+    this.applyIntoxication()
+  }
+
+  /**
+   * Buzzed / Drunk / Hammered / Wasted, hardcoded (helpers/intoxication.mjs) instead of Active Effects.
+   * Applies the advantage counters and, for characters, the stamina bonus (stamina.max is computed
+   * later in data/character.mjs from boostMax). The AP and d20 penalties are applied where AP max and
+   * penaltyTotal are computed (data/character.mjs, data/npc.mjs) using this.intoxication.
+   */
+  applyIntoxication() {
+    const fx = getIntoxicationEffects(this.parent)
+    this.intoxication = fx
+    if (!fx.level) return
+    for (const [ability, value] of Object.entries(fx.abilityAdvantage)) {
+      if (this.abilities?.[ability]) this.abilities[ability].advantage += value
+    }
+    for (const [skill, value] of Object.entries(fx.skillAdvantage)) {
+      if (this.skills?.[skill]) this.skills[skill].advantage += value
+    }
+    if (this.parent?.type === 'character') this.stamina.boostMax += fx.staminaBonus
   }
 
   /**

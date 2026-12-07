@@ -23,6 +23,8 @@ import './helpers/unarmed-strike.mjs'
 import './helpers/manual-roll.mjs'
 
 import './helpers/party-perks.mjs'
+// Condition Active Effect cleanups (Anabolic flat temp HP; Buzzed/Drunk/Hammered/Wasted effects now hardcoded), GM on ready
+import './helpers/condition-effect-fixes.mjs'
 // Fallout TTRPG Rulebook journal: cross-reference jumps between chapters, checklist ticks
 import './helpers/rulebook-journal.mjs'
 

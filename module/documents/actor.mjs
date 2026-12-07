@@ -5,6 +5,7 @@ import ChemApplication from '../applications/components/chem-application.mjs'
 import { conditionIdFromStatusId } from '../helpers/status-effects.mjs'
 import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
+import { INTOXICATION_LEVELS, getIntoxicationItems, intoxicationLevelOf, nextIntoxicationStep } from '../helpers/intoxication.mjs'
 import { computeCarryLoadBreakdown, carryLoadSettings } from '../helpers/carry-load.mjs'
 import CarryLoadApplication from '../applications/components/carry-load.mjs'
 /** Extends the base Actor class to implement additional system-specific logic. */
@@ -694,51 +695,29 @@ export default class FalloutZeroActor extends Actor {
       return chatContent
     }
 
-    const wasted = myActor.items.find((i) => i.name === 'Wasted')
-    if (wasted) {
-      currentCondition = wasted
-      await wasted.update({ 'system.quantity': wasted.system.quantity + 1 })
+    // Buzzed -> Drunk -> Hammered -> Wasted (helpers/intoxication.mjs). Only the highest level is
+    // kept on the actor; its effects include every level below it (hardcoded in the data models).
+    // Drinks taken at the current level are counted on the condition's quantity.
+    const drinkLevel = INTOXICATION_LEVELS.findIndex((l) => l.name === condition) + 1
+    if (!drinkLevel) return chatContent
+    const owned = getIntoxicationItems(myActor)
+    const current = owned[0]
+    const currentLevel = current ? intoxicationLevelOf(current) : 0
+    const step = nextIntoxicationStep(currentLevel, Number(current?.system?.quantity) || 1, drinkLevel)
+
+    if (current && step.level === currentLevel) {
+      currentCondition = current
+      await current.update({ 'system.quantity': step.drinksAtLevel })
     } else {
-      const hammered = myActor.items.find((i) => i.name === 'Hammered')
-      if (condition === 'Hammered' || hammered) {
-        if (hammered) {
-          currentCondition = hammered
-          if (currentCondition.system.quantity < 3) {
-            await currentCondition.update({ 'system.quantity': currentCondition.system.quantity + 1 })
-          } else {
-            newCondition = await pack.getDocument('8jmOpO92JUHjddr5')
-            addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-            await currentCondition.delete()
-          }
-        } else {
-          newCondition = await pack.getDocument('8jmOpO92JUHjddr5')
-          addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-        }
-      } else {
-        const drunk = myActor.items.find((i) => i.name === 'Drunk')
-        if (condition === 'Drunk' || drunk) {
-          if (drunk) {
-            currentCondition = drunk
-            newCondition = await pack.getDocument('CbcBeOsQnIm5BtXL')
-            addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-            await currentCondition.delete()
-          } else {
-            newCondition = await pack.getDocument('CbcBeOsQnIm5BtXL')
-            addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-          }
-        } else {
-          const buzzed = myActor.items.find((i) => i.name === 'Buzzed')
-          if (condition === 'Drunk' || buzzed) {
-            newCondition = await pack.getDocument('Qw9wbkfMEkjX3XxB')
-            addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-            if (buzzed) await buzzed.delete()
-          } else {
-            newCondition = await pack.getDocument('NPlxn4CVIQRnimWK')
-            addedCondition = await myActor.createEmbeddedDocuments('Item', [newCondition.toObject()])
-          }
-        }
-      }
+      newCondition = await pack.getDocument(INTOXICATION_LEVELS[step.level - 1].id)
+      const data = newCondition.toObject()
+      data.system.quantity = step.drinksAtLevel
+      addedCondition = await myActor.createEmbeddedDocuments('Item', [data])
     }
+    // Drop any lower (or duplicate) intoxication conditions left over.
+    const keepId = currentCondition?.id ?? addedCondition?.[0]?.id
+    const stale = owned.filter((i) => i.id !== keepId).map((i) => i.id)
+    if (stale.length) await myActor.deleteEmbeddedDocuments('Item', stale)
 
     if (newCondition) {
       chatContent += `${this.formatCompendiumItem('condition', newCondition.name, 'Click for details').split('<br>').join('')} for [[/r 1d4]] hours.`

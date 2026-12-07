@@ -169,6 +169,16 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     this.penalties.dehydration.value = Math.max(this.penalties.dehydration.base + this.penalties.dehydration.modifiers, 0)
     this.penalties.radiation.value = Math.max(this.penalties.radiation.base + this.penalties.radiation.modifiers, 0)
     this.penalties.fatigue.value = Math.max(this.penalties.fatigue.base + this.penalties.fatigue.modifiers, 0)
+    this.penalties.hypothermia.value = Math.max(this.penalties.hypothermia.base + this.penalties.hypothermia.modifiers, 0)
+    this.penalties.overheating.value = Math.max(this.penalties.overheating.base + this.penalties.overheating.modifiers, 0)
+    // Hammered / Wasted: "whenever you roll a d20 it is subtracted by 5" (helpers/intoxication.mjs)
+    this.penalties.other.modifiers += this.intoxication?.d20Penalty ?? 0
+    // Drunk (and above): 2 less AP, maximum stamina + level (+ level again when Hammered)
+    if (this.intoxication?.level) {
+      this.actionPoints.max = Math.max(this.actionPoints.max - this.intoxication.apPenalty, 0)
+      this.stamina.max += this.intoxication.staminaBonus
+    }
+    this.penalties.other.value = Math.max(this.penalties.other.base + this.penalties.other.modifiers, 0)
     this.radiationDC.base = 12 - this.abilities['end'].mod
     this.radiationDC.value = this.radiationDC.base + this.radiationDC.modifiers
     this.penaltyTotal =
@@ -176,7 +186,10 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
       this.penalties.dehydration.value +
       this.penalties.exhaustion.value +
       this.penalties.radiation.value +
-      this.penalties.fatigue.value
+      this.penalties.fatigue.value +
+      this.penalties.hypothermia.value +
+      this.penalties.overheating.value +
+      this.penalties.other.value
     this.carryLoad.baseMax = this.abilities['str'].value * 10
     this.combatSequence.value = this.combatSequence.base + this.abilities.per.mod + this.combatSequence.modifiers
     this.healingRate.value = this.healingRate.base + this.healingRate.modifiers

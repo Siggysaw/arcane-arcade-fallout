@@ -405,6 +405,9 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     this.penalties.hypothermia.value = Math.max(this.penalties.hypothermia.base + this.penalties.hypothermia.modifiers, 0)
     this.penalties.overheating.value = Math.max(this.penalties.overheating.base + this.penalties.overheating.modifiers, 0)
     this.radiationDC.value = (12 - this.abilities['end'].mod) + this.radiationDC.base + this.radiationDC.modifiers
+    // Hammered / Wasted: "whenever you roll a d20 it is subtracted by 5" (helpers/intoxication.mjs)
+    this.penalties.other.modifiers += this.intoxication?.d20Penalty ?? 0
+    this.penalties.other.value = Math.max(this.penalties.other.base + this.penalties.other.modifiers, 0)
     this.penaltyTotal =
       this.penalties.hunger.value +
       this.penalties.dehydration.value +
@@ -412,7 +415,8 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
       this.penalties.radiation.value +
       this.penalties.fatigue.value +
       this.penalties.hypothermia.value +
-      this.penalties.overheating.value
+      this.penalties.overheating.value +
+      this.penalties.other.value
     this.carryLoad.baseMax = this.abilities['str'].value * 10
     this.combatSequence.value = this.combatSequence.base + this.abilities.per.mod + this.combatSequence.modifiers
     this.healingRate.value = this.healingRate.base + Math.floor((this.level + this.abilities['end'].value) / 2) + this.healingRate.modifiers + this.healingRate.manualMax
@@ -420,6 +424,8 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     this.stamina.max = (1 + Math.ceil(this.level / 2)) * 5 + (Math.ceil(this.level / 2) * this.abilities['agi'].mod) + this.stamina.boostMax + this.stamina.manualMax
     this.actionPoints.max = this.abilities['agi'].mod + 10 + this.actionPoints.boostMax + this.actionPoints.manualMax
     this.actionPoints.max > 15 ? this.actionPoints.max = 15 : ''
+    // Drunk (and above): 2 less AP (helpers/intoxication.mjs)
+    this.actionPoints.max = Math.max(this.actionPoints.max - (this.intoxication?.apPenalty ?? 0), 0)
     slowed && this.actionPoints.max > 6 ? this.actionPoints.max = 6 : ''
     this.health.effectiveMax = this.health.max + (this.health.temp ?? 0)
     this.health.damage = this.health.max - this.health.value
