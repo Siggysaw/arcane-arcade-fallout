@@ -162,7 +162,9 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     // Base Character Stat Creation
     this.critMod = Math.floor(this.abilities['lck'].mod / 2)
     this.critMod < 0 ? this.critMod = 0 : ''
-    blocking ? this.damageThreshold.modifiers += (2 + this.abilities.end.mod) + dtBoost : ''
+    // Blocking only raises DT against melee attacks, so it stays out of damageThreshold.value.
+    // Actor#applyDamage adds it when the incoming damage is flagged as a melee attack.
+    this.damageThreshold.blocking = blocking ? 2 + this.abilities.end.mod + dtBoost : 0
     this.penalties.hunger.value = Math.max(this.penalties.hunger.base + this.penalties.hunger.modifiers, 0)
     this.passiveSense.value = 12 + this.passiveSense.base + this.abilities.per.mod + this.passiveSense.modifiers
     this.penalties.exhaustion.value = Math.max(this.penalties.exhaustion.base - this.penalties.exhaustion.ignored + this.penalties.exhaustion.modifiers, 0)

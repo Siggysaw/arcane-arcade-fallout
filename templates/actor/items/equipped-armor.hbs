@@ -24,7 +24,7 @@
            data-type=""
            class="edit-icon  fas fa-plus-square nobackground"></i>
     </div>
-    <div class="grid-span-5 armor-stat" data-tooltip="Base: {{system.damageThreshold.base}} / Armor: {{system.damageThreshold.armor}} / Modifiers: {{system.damageThreshold.modifiers}}">
+    <div class="grid-span-5 armor-stat" data-tooltip="Base: {{system.damageThreshold.base}} / Armor: {{system.damageThreshold.armor}} / Modifiers: {{system.damageThreshold.modifiers}}{{#if blockingDt}}<br>Melee DT: {{blockingDt.bonus}} (Blocking){{/if}}">
         <i data-statSubtraction
            data-stat="damageThreshold"
            data-type=""

@@ -3,6 +3,7 @@ import { addDiceCount } from '../helpers/damage-formula.mjs'
 import { placeExplosionOnThrower } from '../helpers/explosive-template.mjs'
 import { hasAutomaticAdvantage, hasAutomaticDisadvantage, advantageDiceCount } from '../helpers/advantage.mjs'
 import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
+import { armCheckFlavor, explosiveTimingFlavor } from '../helpers/roll-outcome-flavor.mjs'
 
 function joinFormulaTerms(base, ...terms) {
   const extras = terms.filter((t) => t !== undefined && t !== null && t !== '' && t !== 0 && t !== '0')
@@ -516,12 +517,7 @@ export default class AttackRoll extends FormApplication {
   getFlavor(target, hit, diceRoll) {
     let flavor = ''
     if (this.weapon.type === 'explosive') {
-      const explosive = this.weapon.name 
-      diceRoll < 2 ? flavor = `KABOOM! ${explosive} EXPLODED IN YOUR HAND!` :
-        diceRoll == 2 ? flavor = `KABOOM! ${explosive} detonated halfway to the target!` :
-          diceRoll > 2 && diceRoll < 15 ? flavor = `KABOOM! ${explosive} will detonate at the start of your next turn!` :
-            flavor = `KABOOM! ${explosive} detonates at the end of your turn!`
-    return flavor
+      return explosiveTimingFlavor(this.weapon.name, diceRoll)
     } else {
       flavor = hit ? `BOOM! Attack hits with ${this.weapon.name}` : `BOOM! Attack with ${this.weapon.name}`
     }
@@ -766,6 +762,8 @@ export default class AttackRoll extends FormApplication {
           type: 'attack',
           itemId: this.weapon.id,
           abilityBonus,
+          // Lets a karma-cap reroll rebuild the timing text from the new total
+          outcome: { kind: 'explosiveTiming', weaponName: this.weapon.name },
           damage: {
             rolls: damageRolls,
             damageBonus,
@@ -898,10 +896,10 @@ export default class AttackRoll extends FormApplication {
         title: `${this.actor.name}: Arm ${this.weapon.name}`,
         flavor: `Explosives check to arm ${this.weapon.name} (DC ${dc}).`,
       })
-      const success = roll.total >= dc
-      messageData.flavor = success
-        ? `${this.weapon.name} arming check: rolled a total of ${roll.total} (${diceFormula} + ${skillBonus} skill + ${abilityBonus} ${abilityLabel}) vs DC ${dc} (10 + ${armDC} Arm DC bonus). Success - the explosive is armed!`
-        : `${this.weapon.name} arming check: rolled a total of ${roll.total} (${diceFormula} + ${skillBonus} skill + ${abilityBonus} ${abilityLabel}) vs DC ${dc} (10 + ${armDC} Arm DC bonus). Failure - it detonates immediately!`
+      const outcome = { kind: 'armCheck', weaponName: this.weapon.name, diceFormula, skillBonus, abilityBonus, abilityLabel, armDC }
+      messageData.flavor = armCheckFlavor(outcome, roll.total)
+      // Lets a karma-cap reroll rebuild the success/failure text from the new total
+      messageData['flags.falloutzero'].outcome = outcome
       message = await roll.toMessage(messageData)
     }
 

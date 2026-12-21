@@ -6,6 +6,7 @@ import { conditionIdFromStatusId } from '../helpers/status-effects.mjs'
 import { evaluateManualRoll } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
 import { INTOXICATION_LEVELS, getIntoxicationItems, intoxicationLevelOf, nextIntoxicationStep } from '../helpers/intoxication.mjs'
+import { saveFlavor } from '../helpers/roll-outcome-flavor.mjs'
 import { computeCarryLoadBreakdown, carryLoadSettings } from '../helpers/carry-load.mjs'
 import CarryLoadApplication from '../applications/components/carry-load.mjs'
 /** Extends the base Actor class to implement additional system-specific logic. */
@@ -1441,17 +1442,14 @@ export default class FalloutZeroActor extends Actor {
       flavor: `Save against DC ${saveDC}.`,
     })
 
-    let flavor = ''
     const success = roll.total >= saveDC
-    if (success) {
-      flavor = `Success, ${this.name} rolled equal to or greater than ${saveDC}`
-    } else {
-      flavor = `Fail, ${this.name} rolled lower than ${saveDC}`
-    }
+    const outcome = { kind: 'save', name: this.name, dc: saveDC }
     roll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor: this }),
-      flavor,
+      flavor: saveFlavor(outcome, roll.total),
       rollMode: game.settings.get("core", 'rollMode'),
+      // Lets a karma-cap reroll rebuild the success/fail text from the new total
+      'flags.falloutzero': { outcome },
     })
 
     if (type === 'radiation' && !success) {
@@ -2433,8 +2431,24 @@ export default class FalloutZeroActor extends Actor {
     const madeOfSternerStuffDtBonus =
       madeOfSternerStuff && wieldingMeleeWeapon && isMeleeAttackDamage ? 2 : 0
 
+    // Blocking: 2 + END mod (+2 with a Defensive weapon), against melee attacks only.
+    const blockingDtBonus = isMeleeAttackDamage ? (dt.blocking ?? 0) : 0
+
+    // Unstoppable Force: the attacker's unarmed/melee weapon damage ignores
+    // the target's DT entirely - every bonus source above included, not
+    // just the base value, matching the perk's own wording ("their DT is
+    // not subtracted from your damage total"). Stamped onto the damage by
+    // chat-message.mjs#_rollDamage/applicationDamages, same threading as the
+    // meleeAttack/areaOfEffect/criticalHit properties above.
+    const ignoresDt = damages.some((d) => d.properties?.has?.('unstoppableForce'))
+
     const effectiveDt = () =>
-      (dt.value + strengthenedDtBonus + emergencyProtocolsDtBonus + madeOfSternerStuffDtBonus) * fittedDtMultiplier
+      ignoresDt
+        ? 0
+        : Math.max(
+            dt.value + strengthenedDtBonus + emergencyProtocolsDtBonus + madeOfSternerStuffDtBonus + blockingDtBonus,
+            0,
+          ) * fittedDtMultiplier
 
     const prismShieldingTier = this.system.prismShieldingTier ?? 0
     const prismShieldReduction = prismShieldingTier >= 1 ? [0, 5, 10, 20][prismShieldingTier] : 0
@@ -2498,43 +2512,23 @@ export default class FalloutZeroActor extends Actor {
     const spDamageDealt = deltaTempSp + deltaSP
     let leftOverDamage = totalDamage - spDamageDealt
 
-    // Get HP damage modified by dr/dv
-    let hpDamage
-
-    if (effectiveDt() >= leftOverDamage) {
-      hpDamage = 0
-    } else {
+    // HP damage, in the rulebook's "Order of Damage": only what is left after armor and SP is
+    // halved/doubled by resistance/vulnerability, then reduced by DT, then taken from temp HP and HP.
+    let hpDamage = 0
+    if (leftOverDamage > 0) {
+      // With several damage types, armor and SP absorb each type proportionally.
+      const carriedOver = leftOverDamage / amount
+      const rounding = 1e-9 // keeps e.g. 14.999999999 from flooring to 14
       hpDamage = damages.reduce((acc, d) => {
-        if (this.system.dr.includes(d.type)) {
-          acc += Math.floor(d.value / 2)
-        } else if (this.system.dv.includes(d.type)) {
-          // Was commented out: any damage type the actor is Vulnerable to
-          // (and, below, any type that's neither Resistant nor Vulnerable -
-          // i.e. the common "Neutral" case) silently contributed 0 to
-          // hpDamage instead of its real value, so most attacks "went
-          // through" the hit roll and the damage roll but never reduced HP
-          // at all.
-          acc += Math.floor(d.value * 2)
-        } else {
-          acc += d.value
-        }
-        return acc
+        const value = d.value * carriedOver
+        if (this.system.dr.includes(d.type)) return acc + Math.floor(value / 2 + rounding)
+        if (this.system.dv.includes(d.type)) return acc + value * 2
+        return acc + value
       }, 0)
-
-      // reduce HP damage by damage already dealt to SP
-      console.log(`${hpDamage} - ${spDamageDealt}`)
-      hpDamage -= spDamageDealt
-      console.log(hpDamage)
-
-      if (effectiveDt() >= hpDamage) {
-        // dt > hp damage
-        hpDamage = 0
-      } else {
-        hpDamage -= effectiveDt()
-      }
+      hpDamage = Math.max(Math.floor(hpDamage + rounding) - effectiveDt(), 0)
     }
 
-    const deltaTempHp = hpDamage > 0 ? Math.min(hp.temp, amount) : 0
+    const deltaTempHp = Math.min(hp.temp, hpDamage)
     const deltaHP = Math.clamp(hpDamage - deltaTempHp, -hp.damage, hp.value)
 
     const updates = {
@@ -2610,6 +2604,8 @@ export default class FalloutZeroActor extends Actor {
       d.active ??= {}
       let damageMultiplier = multiplier
 
+      // Typed (attack) damage is never negative. Healing and untyped token-bar changes are left alone.
+      if (d.type && d.type !== 'healing') d.value = Math.max(d.value, 0)
 
       // Negate healing types
       if (options.invertHealing !== false && d.type === 'healing') damageMultiplier *= -1

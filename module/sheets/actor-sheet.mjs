@@ -55,6 +55,15 @@ export default class FalloutZeroActorSheet extends ActorSheet {
 
     // Add the actor's data to context.data for easier access, as well as flags.
     context.system = actorData.system
+
+    // The clone only keeps schema fields, so the derived Blocking bonus has to come from the live actor.
+    const blockingDt = this.actor.system.damageThreshold?.blocking ?? 0
+    context.blockingDt = blockingDt
+      ? {
+          bonus: blockingDt.signedString?.() ?? String(blockingDt),
+          total: Math.max((this.actor.system.damageThreshold.value ?? 0) + blockingDt, 0),
+        }
+      : null
     context.flags = actorData.flags
 
     // Prepare character data and items.

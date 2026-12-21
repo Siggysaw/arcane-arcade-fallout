@@ -1,6 +1,7 @@
 import { getTableFromPack } from '../helpers/tables.mjs'
 import { evaluateManualRoll, evaluateManualRolls } from '../helpers/manual-roll.mjs'
 import { advantageDiceCount } from '../helpers/advantage.mjs'
+import { rebuildOutcomeFlavor } from '../helpers/roll-outcome-flavor.mjs'
 
 export default class FalloutZeroChatMessage extends ChatMessage {
   /** @inheritDoc */
@@ -68,6 +69,7 @@ export default class FalloutZeroChatMessage extends ChatMessage {
     const isAreaEffect = this.flags?.falloutzero.isAreaEffect
     const isCritical = this.flags?.falloutzero.isCritical
     const isMeleeAttack = this.flags?.falloutzero.isMeleeAttack
+    const unstoppableForce = this.flags?.falloutzero.unstoppableForce
     return this.rolls.map((roll, index) => ({
       value: roll.total,
       type: damageTypes[index],
@@ -76,6 +78,7 @@ export default class FalloutZeroChatMessage extends ChatMessage {
         ...(isAreaEffect ? ['areaOfEffect'] : []),
         ...(isCritical ? ['criticalHit'] : []),
         ...(isMeleeAttack ? ['meleeAttack'] : []),
+        ...(unstoppableForce ? ['unstoppableForce'] : []),
       ]),
     }))
   }
@@ -414,9 +417,13 @@ export default class FalloutZeroChatMessage extends ChatMessage {
       flavor: 'Rerolling with a karma cap.',
     })
     
+    // Text that states the outcome (arm check, explosive timing, save) is rebuilt from the
+    // new total; anything else keeps the original message's text.
+    const flavor = rebuildOutcomeFlavor(this.flags?.falloutzero?.outcome, newRoll) ?? this.flavor
+
     newRoll.toMessage({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flavor: this.flavor,
+      flavor,
       rollMode: game.settings.get('core', 'rollMode'),
       'flags.falloutzero': {
         ...this.flags.falloutzero,
@@ -513,7 +520,6 @@ export default class FalloutZeroChatMessage extends ChatMessage {
     } else {
       flavor += '!'
     }
-    const minDamage = this.actor.type === 'character' ? 1 : 0
     if (isCritical && this.damage.criticalCondition) {
       flavor += ` And applies condition ${this.damage.criticalCondition}`
     }
@@ -521,15 +527,12 @@ export default class FalloutZeroChatMessage extends ChatMessage {
     const isEyesTarget = this.targeted?.target === 'eyes'
     const rollData = this.actor.getRollData()
 
-    // Only the first component gets the minDamage floor - applying "at least
-    // minDamage" to every type separately would let an N-type weapon deal
-    // N*minDamage as a guaranteed floor instead of minDamage overall.
+    // Damage can never go below 0, whatever penalties are in the formula.
     const rolls = []
     for (let i = 0; i < components.length; i++) {
-      const floor = i === 0 ? minDamage : 0
       const wrapped = isEyesTarget
-        ? `max(${floor}, floor((${components[i].formula}) / 2))`
-        : `max(${floor}, ${components[i].formula})`
+        ? `max(0, floor((${components[i].formula}) / 2))`
+        : `max(0, ${components[i].formula})`
       rolls.push(new Roll(wrapped, rollData))
     }
     // Manual Rolls: one box for every damage type's dice (plain evaluate otherwise).
@@ -558,6 +561,14 @@ export default class FalloutZeroChatMessage extends ChatMessage {
 
     // Made of Sterner Stuff grants DT specifically against melee weapon-type attacks.
     const isMeleeAttack = weapon?.type === 'meleeWeapon'
+
+    // Unstoppable Force: the attacker's unarmed/melee weapon damage entirely
+    // bypasses the target's DT. Unarmed Strike is itself a meleeWeapon-type
+    // item (same compendium item every character starts with), so
+    // isMeleeAttack already covers both "unarmed" and "melee weapon" cases -
+    // no separate unarmed check needed.
+    const unstoppableForce =
+      isMeleeAttack && this.actor?.items?.some((i) => i.name === 'Unstoppable Force')
 
     let upgradedBonus = 0
     let upgradedDieCount = 0
@@ -607,6 +618,7 @@ export default class FalloutZeroChatMessage extends ChatMessage {
         // Strengthened grants bonus DT specifically against critical-hit damage.
         isCritical,
         isMeleeAttack,
+        unstoppableForce,
       },
     })
   }

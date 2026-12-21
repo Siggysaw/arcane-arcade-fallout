@@ -208,7 +208,6 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     const finesse = searchItems(this, 'Finesse')
     const hazmatSuit = searchItems(this, 'Hazmat Suit')
     const back2back = searchItems(this, 'Back to Back Condition')
-    const toughness = searchItems(this, 'Toughness')
     const radTastic = searchItems(this, 'Rad-Tastic!')
     const madeOfSternerStuff = searchItems(this, 'Made of Sterner Stuff')
     const bloodyMess = searchItems(this, 'Bloody Mess')
@@ -250,7 +249,12 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     hazmatSuit && hazmatSuit.system.worn ? this.radiationDC.modifiers -= hazmatSuit.system.decay : ''
     back2back ? this.damageThreshold.modifiers += 2 : ''
     back2back ? this.armorClass.modifiers += 1 : ''
-    toughness?.system?.quantity > 1 ? this.damageThreshold.modifiers += 1 : ''
+    // Toughness: +1 DT per rank, 2 at most. Rank is the perk's quantity, added up in case
+    // the perk was taken twice as two separate items.
+    const toughnessRank = this.parent.items
+      .filter((i) => i.name === 'Toughness')
+      .reduce((rank, i) => rank + Math.max(1, Math.floor(Number(i.system.quantity) || 1)), 0)
+    this.damageThreshold.modifiers += Math.min(toughnessRank, 2)
     radTastic ? this.radiationDC.modifiers -= 3 : ''
     radTastic ? this.penalties.radiation.ignored += 3 : this.penalties.radiation.ignored
     madeOfSternerStuff ? this.armorClass.modifiers += 1 : ''
@@ -395,7 +399,9 @@ export default class FalloutZeroCharacter extends FalloutZeroActor {
     // Base Character Stat Creation
     this.critMod = Math.max(0, Math.floor((this.abilities?.['lck']?.mod ?? 0) / 2))
 
-    blocking ? this.damageThreshold.modifiers += (2 + this.abilities.end.mod) + dtBoost : ''
+    // Blocking only raises DT against melee attacks, so it stays out of damageThreshold.value.
+    // Actor#applyDamage adds it when the incoming damage is flagged as a melee attack.
+    this.damageThreshold.blocking = blocking ? 2 + this.abilities.end.mod + dtBoost : 0
     this.penalties.hunger.value = Math.max(this.penalties.hunger.base + this.penalties.hunger.modifiers, 0)
     this.passiveSense.value = 12 + this.passiveSense.base + this.abilities.per.mod + this.passiveSense.modifiers
     this.penalties.exhaustion.value = Math.max(this.penalties.exhaustion.base + this.penalties.exhaustion.modifiers - this.penalties.exhaustion.ignored , 0)
