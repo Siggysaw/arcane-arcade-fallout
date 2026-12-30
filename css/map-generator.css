@@ -1,0 +1,253 @@
+/* Map Generator window - see module/map-generator/ */
+
+#map-generator,
+#map-generator :is(h1, h4, button, select, option, input, label, span, p) {
+  text-transform: capitalize;
+}
+#map-generator .window-content {
+  background: #14170f;
+  border: 0;
+  padding: 12px;
+  color: #e6e8dc;
+}
+#map-generator .mz {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  font-family: Signika, sans-serif;
+  font-size: 14px;
+}
+#map-generator .mz-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+#map-generator .mz h4 {
+  margin: 8px 0 2px;
+  padding: 0;
+  border: 0;
+  font:
+    700 14px Signika,
+    sans-serif;
+  color: #b9d98a;
+  text-shadow: none;
+}
+#map-generator .mz h4:first-child {
+  margin-top: 0;
+}
+#map-generator .mz-row {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #e6e8dc;
+}
+#map-generator .mz-row input,
+#map-generator .mz-row select {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: #23281b;
+  color: #f4f5ee;
+  border: 1px solid #5a6547;
+  border-radius: 3px;
+}
+#map-generator .mz-row option {
+  background: #23281b;
+  color: #f4f5ee;
+}
+#map-generator .mz-row input[type='range'] {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+#map-generator .mz-row[hidden] {
+  display: none;
+}
+#map-generator .mz-row :disabled {
+  opacity: 0.45;
+}
+#map-generator .mz-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  color: #e6e8dc;
+}
+#map-generator .mz-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #b4b9a4;
+}
+#map-generator .mz-form > * {
+  flex-shrink: 0;
+}
+#map-generator .mz-thumbs[data-thumbs='walls'] img {
+  transform: scale(3);
+} /* wall strips are thin */
+#map-generator .mz-files {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#map-generator .mz-pick {
+  position: relative;
+  padding: 4px 10px;
+  background: #23281b;
+  color: #f4f5ee;
+  border: 1px solid #5a6547;
+  border-radius: 3px;
+  cursor: pointer;
+}
+#map-generator .mz-pick:hover {
+  background: #323a26;
+}
+#map-generator .mz-pick:focus-within {
+  outline: 2px solid #ffd166;
+  outline-offset: 1px;
+}
+#map-generator .mz-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#map-generator .mz-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 2px;
+}
+#map-generator .mz-thumbs button {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  background: #0a0c07;
+  border: 1px solid #5a6547;
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+}
+#map-generator .mz-thumbs button:hover {
+  border-color: #ffb09c;
+}
+#map-generator .mz-thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+}
+#map-generator .mz-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+#map-generator .mz-stage {
+  height: 480px;
+  display: grid;
+  place-items: center;
+  background: #0a0c07;
+  border: 1px solid #3c4530;
+  border-radius: 4px;
+}
+#map-generator .mz-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+#map-generator .mz-key::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--key);
+}
+#map-generator .mz-status {
+  min-height: 38px;
+  margin: 0;
+  line-height: 1.35;
+}
+#map-generator .mz-status.bad {
+  color: #ffb09c;
+}
+#map-generator .mz-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 8px;
+}
+#map-generator .mz-buttons button {
+  height: 36px;
+  margin: 0;
+  background: #23281b;
+  color: #f4f5ee;
+  border: 1px solid #5a6547;
+  border-radius: 3px;
+  cursor: pointer;
+}
+#map-generator .mz-buttons button:hover {
+  background: #323a26;
+}
+#map-generator .mz-buttons button.main {
+  background: #b9d98a;
+  color: #14170f;
+  border-color: #b9d98a;
+  font-weight: 700;
+}
+#map-generator .mz-buttons button.main:hover {
+  background: #cdeaa1;
+}
+#map-generator .mz-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#map-generator .mz :focus-visible {
+  outline: 2px solid #ffd166;
+  outline-offset: 1px;
+}
+#map-generator .mz-name {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+#map-generator .mz-name span {
+  font-weight: 700;
+  color: #b9d98a;
+}
+#map-generator .mz-name input {
+  height: 32px;
+  margin: 0;
+  background: #23281b;
+  color: #f4f5ee;
+  border: 1px solid #5a6547;
+  border-radius: 3px;
+  font-size: 16px;
+  text-transform: none;
+}
+
+/* The pop-ups that go with it. Scene names are shown exactly as typed. */
+.map-generator-dialog,
+.map-generator-dialog :is(h1, p, label, span, button) {
+  text-transform: capitalize;
+}
+.map-generator-dialog strong {
+  text-transform: none;
+}

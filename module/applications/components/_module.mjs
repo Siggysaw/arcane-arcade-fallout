@@ -12,6 +12,7 @@ import SelectUpgrade from './select-upgrade.mjs'
 import ChemApplication from './chem-application.mjs'
 import AbilityRoll from './ability-roll.mjs'
 import CommanderDialog from './commander-dialog.mjs'
+import MapGenerator from '../../map-generator/map-generator.mjs'
 
 
 window.customElements.define('damage-application', DamageApplicationElement)
@@ -30,5 +31,6 @@ export {
     SelectUpgrade,
     ChemApplication,
     AbilityRoll,
-    CommanderDialog
+    CommanderDialog,
+    MapGenerator
 }

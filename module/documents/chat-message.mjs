@@ -563,12 +563,18 @@ export default class FalloutZeroChatMessage extends ChatMessage {
     const isMeleeAttack = weapon?.type === 'meleeWeapon'
 
     // Unstoppable Force: the attacker's unarmed/melee weapon damage entirely
-    // bypasses the target's DT. Unarmed Strike is itself a meleeWeapon-type
-    // item (same compendium item every character starts with), so
-    // isMeleeAttack already covers both "unarmed" and "melee weapon" cases -
-    // no separate unarmed check needed.
+    // bypasses the target's DT. Checked by the attack's actual governing
+    // skill (weapon.system.skillBonus - the same field attack-roll.mjs reads
+    // via actor.getSkillBonus(weapon.system.skillBonus) to build the roll),
+    // not weapon TYPE or item name - this covers every unarmed-skill weapon
+    // (Brass Knuckles, Power Fist, Boxing Gloves, etc.), not just the
+    // literal "Unarmed Strike" item, and every melee_weapons-skill weapon
+    // (Sword, Knife, Baseball Bat, etc.) too - confirmed with the user that
+    // "any melee weapon" is the intended scope, reverting an earlier same-day
+    // attempt to restrict this to the Unarmed skill alone.
+    const unstoppableForceSkill = ['unarmed', 'melee_weapons'].includes(weapon?.system?.skillBonus)
     const unstoppableForce =
-      isMeleeAttack && this.actor?.items?.some((i) => i.name === 'Unstoppable Force')
+      unstoppableForceSkill && this.actor?.items?.some((i) => i.name === 'Unstoppable Force')
 
     let upgradedBonus = 0
     let upgradedDieCount = 0

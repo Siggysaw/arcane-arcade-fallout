@@ -1,6 +1,8 @@
 const { HandlebarsApplicationMixin, ApplicationV2 } = foundry.applications.api;
 const { DragDrop, TextEditor } = foundry.applications.ux;
 
+import MapGenerator from '../../map-generator/map-generator.mjs'
+
 // Packs excluded from quick-insert search (character-build stuff, not mid-session GM drags).
 const QUICK_INSERT_EXCLUDED_PACKS = [
   //'arcane-arcade-fallout.perks',
@@ -45,6 +47,7 @@ export default class GMApplication extends HandlebarsApplicationMixin(Applicatio
       openSheet: GMApplication.onOpenSheet,
       toggleKarmaCap: GMApplication.onToggleKarmaCap,
       toggleActivePartymember: GMApplication.onToggleActivePartymember,
+      openMapGenerator: GMApplication.onOpenMapGenerator,
     },
     window: {
       title: 'GM Screen',
@@ -198,6 +201,11 @@ export default class GMApplication extends HandlebarsApplicationMixin(Applicatio
 
   _canDragDrop() {
     return game.user.isGM
+  }
+
+  static onOpenMapGenerator(event) {
+    event.preventDefault()
+    MapGenerator.start()
   }
 
   static onOpenSheet(event, target) {

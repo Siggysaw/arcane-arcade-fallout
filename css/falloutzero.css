@@ -24,6 +24,7 @@
 @import 'actor-header.css';
 @import 'status-tab.css';
 @import 'section-borders.css';
+@import 'map-generator.css';
 
 /* Global styles */
 @font-face {
