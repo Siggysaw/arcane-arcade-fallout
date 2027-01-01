@@ -21,6 +21,7 @@ import {
   shuffle,
 } from './layout.mjs'
 import {
+  fetchImage,
   fitStairs,
   trimStrip,
   paintArt,
@@ -378,6 +379,7 @@ export default class MapGenerator extends ApplicationV2 {
           button.title = `Remove ${niceName(path)}`
           button.setAttribute('aria-label', button.title)
           const image = document.createElement('img')
+          image.crossOrigin = 'anonymous' // so the map itself can use the same download
           image.src = toUrl(path)
           image.alt = ''
           button.append(image)
@@ -653,20 +655,16 @@ export default class MapGenerator extends ApplicationV2 {
   loadImage(path) {
     if (!this.images.has(path)) {
       this.images.set(path, null)
-      const image = new Image()
-      const done = new Promise((resolve) => {
-        image.onload = () => {
+      const done = fetchImage(path).then((image) => {
+        if (image) {
           this.images.set(path, image)
-          resolve()
           this.draw()
+          return
         }
-        image.onerror = () => {
-          console.warn(`Map Generator | Couldn't load ${path}`)
-          resolve()
-        }
+        console.warn(`Map Generator | Couldn't load ${path}`)
+        this.say(`${niceName(path)} couldn't be loaded. Remove it, or try another image.`, true)
       })
       this.loading = Promise.all([this.loading, done])
-      image.src = toUrl(path)
     }
     return this.images.get(path)
   }

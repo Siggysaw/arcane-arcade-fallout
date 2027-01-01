@@ -38,7 +38,12 @@ function recall(kind) {
 
 /** The places Foundry can browse. S3 needs a bucket as well, so it is left out. */
 function findSources() {
-  const names = { data: 'User data', public: 'Core data' }
+  const names = {
+    data: 'User data',
+    public: 'Core data',
+    forgevtt: 'Forge assets',
+    'forge-bazaar': 'Forge bazaar',
+  }
   let keys = []
   try {
     keys = Object.keys(new (picker())({ type: 'image' }).sources)
@@ -310,6 +315,7 @@ class ImageBrowser extends ApplicationV2 {
       button.className = 'mi-image'
       button.title = lastPart(path)
       const image = document.createElement('img')
+      image.crossOrigin = 'anonymous' // so the map itself can use the same download
       image.loading = 'lazy' // folders can hold hundreds of large pictures
       image.decoding = 'async'
       image.src = toUrl(path)

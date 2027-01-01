@@ -238,6 +238,37 @@ export const picker = () =>
 export const toUrl = (src) =>
   /^(https?:|data:|blob:|\/)/.test(src) ? src : foundry.utils.getRoute(src)
 
+/**
+ * Load an image so that its pixels can be read and saved again. Hosts such as The Forge keep
+ * images on another web address, and browsers only allow that for images asked for this way.
+ * Resolves to null if it can't be loaded.
+ */
+export async function fetchImage(path) {
+  const load = (src) =>
+    new Promise((resolve) => {
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.onload = () => resolve(image)
+      image.onerror = () => resolve(null)
+      image.src = src
+    })
+  const url = toUrl(path)
+  const image = await load(url)
+  if (image) return image
+  // The browser may have kept a copy from an ordinary request, which it won't share. Ask for a
+  // fresh one.
+  try {
+    const reply = await fetch(url, { cache: 'reload' })
+    if (!reply.ok) return null
+    const local = URL.createObjectURL(await reply.blob())
+    const again = await load(local)
+    URL.revokeObjectURL(local)
+    return again
+  } catch {
+    return null
+  }
+}
+
 export const artFolder = () => `worlds/${game.world.id}/maze-generator`
 
 async function ensureFolder(folder) {
