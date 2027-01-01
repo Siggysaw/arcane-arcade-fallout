@@ -58,22 +58,19 @@ export function trimStrip(image) {
 const squaresOf = (pixels) => Math.max(1, Math.round(pixels / ART_SCALE))
 
 /** Every floor square with the image it rolled. Preview, single image and tiles all share this. */
-function floorSquares({ xs, ys, roomOf }, art, grid) {
+function floorSquares({ xs, ys, roomOf, solidRoom }, art, grid) {
   const roll = makeRandom(art.seed + 3)
   const spin = makeRandom(art.seed + 5) // separate dice, so turning never changes which image lands where
   const squares = []
-  if (!art.floors.length) return squares
   // In a building each room keeps one floor. Every image is dealt out before any repeats.
+  // The solid ground between rooms stays empty.
   const byRoom = new Map()
   let deck = []
   const deal = (room) => {
     if (!byRoom.has(room)) {
-      if (!deck.length)
-        deck = shuffle(
-          art.floors.map((_, i) => i),
-          roll,
-        )
-      byRoom.set(room, deck.pop())
+      const wanted = !solidRoom[room] && art.floors.length
+      if (wanted && !deck.length) deck = shuffle([...art.floors.keys()], roll)
+      byRoom.set(room, wanted ? deck.pop() : -1)
     }
     return byRoom.get(room)
   }
@@ -83,13 +80,15 @@ function floorSquares({ xs, ys, roomOf }, art, grid) {
         for (let x = xs[c]; x < xs[c + 1]; x += grid) {
           const pick = roomOf
             ? deal(roomOf[r * (xs.length - 1) + c])
-            : Math.floor(roll() * art.floors.length)
+            : art.floors.length
+              ? Math.floor(roll() * art.floors.length)
+              : -1
           const x2 = Math.min(x + grid, xs[c + 1])
           const y2 = Math.min(y + grid, ys[r + 1])
           // Quarter turns. A cut-off square at the map's edge only fits upside down.
           let turn = art.rotate ? Math.floor(spin() * 4) : 0
           if (x2 - x !== y2 - y) turn -= turn % 2
-          squares.push({ pick, turn, x, y, x2, y2 })
+          if (pick >= 0) squares.push({ pick, turn, x, y, x2, y2 })
         }
       }
     }
@@ -148,9 +147,7 @@ function cutPicks({ cuts }, art) {
  */
 export function paintArt(g, plan, art, grid, k) {
   const square = grid * k
-  const { xs, ys, solids } = plan
-  const cols = xs.length - 1
-  const rows = ys.length - 1
+  const { solids } = plan
   const fill = (x1, y1, x2, y2) => {
     const left = Math.round(x1 * k)
     const top = Math.round(y1 * k)
@@ -158,8 +155,6 @@ export function paintArt(g, plan, art, grid, k) {
   }
 
   if (art.floors.length) {
-    g.fillStyle = '#100f0c' // shows through grates and broken floors
-    fill(xs[0], ys[0], xs[cols], ys[rows])
     const patterns = art.floors.map((image) =>
       g.createPattern(
         resized(
@@ -171,6 +166,8 @@ export function paintArt(g, plan, art, grid, k) {
       ),
     )
     for (const { pick, turn, x, y, x2, y2 } of floorSquares(plan, art, grid)) {
+      g.fillStyle = '#100f0c' // shows through grates and broken floors
+      fill(x, y, x2, y2)
       g.fillStyle = patterns[pick]
       if (!turn) {
         fill(x, y, x2, y2)
@@ -236,11 +233,12 @@ export function paintArt(g, plan, art, grid, k) {
   }
 }
 
-const picker = () => foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker
+export const picker = () =>
+  foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker
 export const toUrl = (src) =>
   /^(https?:|data:|blob:|\/)/.test(src) ? src : foundry.utils.getRoute(src)
 
-const artFolder = () => `worlds/${game.world.id}/maze-generator`
+export const artFolder = () => `worlds/${game.world.id}/maze-generator`
 
 async function ensureFolder(folder) {
   try {
@@ -250,23 +248,94 @@ async function ensureFolder(folder) {
   }
 }
 
-/** Copy picked files into the world, so they are still there after a reload. */
-export async function uploadImages(files) {
+const fileName = (path) => decodeURIComponent(path.split('?')[0].split('/').pop())
+
+/** Size of a saved file in bytes, without downloading it. -1 = the server didn't say. */
+async function savedSize(path) {
+  try {
+    const reply = await fetch(toUrl(path), { method: 'HEAD', cache: 'no-cache' })
+    const size = reply.ok ? reply.headers.get('content-length') : null
+    return size === null ? -1 : Number(size)
+  } catch {
+    return -1
+  }
+}
+
+/** Whether a saved file holds exactly these bytes. Null = it couldn't be read. */
+async function sameContents(path, bytes) {
+  try {
+    const reply = await fetch(toUrl(path), { cache: 'no-cache' })
+    if (!reply.ok) return null
+    const saved = new Uint8Array(await reply.arrayBuffer())
+    return saved.length === bytes.length && saved.every((byte, i) => byte === bytes[i])
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Copy picked files into the world, so they are still there after a reload. A picture that is
+ * already saved, under its own name or any other, is used as it is instead of saved again.
+ * The same goes for a picture that is in the folder being browsed (nearby).
+ */
+export async function uploadImages(files, nearby = []) {
   const folder = `${artFolder()}/images`
   await ensureFolder(artFolder())
   await ensureFolder(folder)
+  const have = (await picker().browse('data', folder)).files.map((path) => ({ path }))
+  // Lower case, because Windows treats "Floor.png" and "floor.png" as one file.
+  const named = (name) =>
+    have.find(({ path }) => fileName(path).toLowerCase() === name.toLowerCase())
+
+  const findSaved = async (bytes, twin) => {
+    // Most repeats keep their name, so look there first. Otherwise only files of exactly the
+    // same size can match, and only those are downloaded.
+    const same = twin ? await sameContents(twin.path, bytes) : false
+    if (same) return { path: twin.path }
+    const unsized = have.filter((item) => item.size === undefined)
+    while (unsized.length)
+      await Promise.all(
+        unsized.splice(0, 8).map(async (item) => (item.size = await savedSize(item.path))),
+      )
+    for (const item of have) {
+      if (item === twin || item.size !== bytes.length) continue
+      if (await sameContents(item.path, bytes)) return { path: item.path }
+    }
+    return { unreadable: same === null }
+  }
+
   const paths = []
   for (const file of files) {
-    const name = file.name.replace(/[^\w.-]+/g, '_')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    let name = file.name.replace(/[^\w.-]+/g, '_')
+    const close = nearby.find((path) => fileName(path).toLowerCase() === file.name.toLowerCase())
+    if (close && (await sameContents(close, bytes))) {
+      paths.push(close)
+      continue
+    }
+    const twin = named(name)
+    const { path, unreadable } = await findSaved(bytes, twin)
+    if (path) {
+      paths.push(path)
+      continue
+    }
+    // A different picture with a name that is taken gets a number, so maps that use the first
+    // one keep it. If the first one can't be read, it is replaced.
+    if (twin && !unreadable) {
+      const [, stem, type] = name.match(/^(.*?)(\.\w+)?$/)
+      for (let n = 2; named(name); n++) name = `${stem}-${n}${type ?? ''}`
+    }
     const saved = await picker().upload(
       'data',
       folder,
-      new File([file], name, { type: file.type }),
+      new File([bytes], name, { type: file.type }),
       {},
       { notify: false },
     )
     if (!saved?.path) throw new Error(`${file.name} couldn't be saved`)
     paths.push(saved.path)
+    if (twin && unreadable) twin.size = bytes.length
+    else have.push({ path: saved.path, size: bytes.length })
   }
   return paths
 }
@@ -457,4 +526,72 @@ export async function saveTiles(plan, art, names, grid) {
   const queue = [...pictures.values()]
   while (queue.length) await Promise.all(queue.splice(0, 8).map(save))
   return tiles.map(({ picture: { src, name }, ...box }) => ({ ...box, src, name }))
+}
+
+/** A flight of steps with an arrow showing which way it leads. Both ends of a flight show the same
+ *  steps, climbing toward the top of the picture. */
+export function paintStairs(size, up) {
+  const c = makeCanvas(size, size)
+  const g = c.getContext('2d')
+  const steps = 8
+  const edge = size * 0.07
+  const inner = size - edge * 2
+  g.fillStyle = '#26282a'
+  g.fillRect(0, 0, size, size)
+  for (let i = 0; i < steps; i++) {
+    // Lower steps are darker.
+    const shade = up ? 70 + i * 15 : 42 + i * 19
+    g.fillStyle = `rgb(${shade}, ${shade}, ${Math.round(shade * 0.96)})`
+    const h = inner / steps
+    g.fillRect(edge, size - edge - (i + 1) * h, inner, h - size * 0.012)
+    g.fillStyle = 'rgba(255, 255, 255, 0.16)'
+    g.fillRect(edge, size - edge - (i + 1) * h, inner, size * 0.012)
+  }
+  g.translate(size / 2, size / 2)
+  if (!up) g.rotate(Math.PI)
+  const a = size * 0.2
+  g.beginPath()
+  g.moveTo(0, -a)
+  g.lineTo(a, a * 0.2)
+  g.lineTo(a * 0.4, a * 0.2)
+  g.lineTo(a * 0.4, a)
+  g.lineTo(-a * 0.4, a)
+  g.lineTo(-a * 0.4, a * 0.2)
+  g.lineTo(-a, a * 0.2)
+  g.closePath()
+  g.fillStyle = '#ffd166'
+  g.strokeStyle = '#14170f'
+  g.lineWidth = size * 0.025
+  g.fill()
+  g.stroke()
+  return c
+}
+
+/** The largest box of the image's own shape that fits a stair spot, centered in it. */
+export function fitStairs(image, { x, y, width, height }) {
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight)
+  const even = (n) => Math.max(2, Math.round(n / 2) * 2) // so centers land on whole pixels
+  const w = Math.min(width, even(image.naturalWidth * scale))
+  const h = Math.min(height, even(image.naturalHeight * scale))
+  return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h }
+}
+
+/** Save the two stair pictures with the world. Returns their paths. */
+export async function saveStairs() {
+  const folder = `${artFolder()}/tiles`
+  await ensureFolder(artFolder())
+  await ensureFolder(folder)
+  const paths = {}
+  for (const way of ['up', 'down']) {
+    const view = paintStairs(256, way === 'up')
+    const blob = await new Promise((resolve) => view.toBlob(resolve, 'image/webp', 0.92))
+    if (!blob) throw new Error("the stairs picture couldn't be created")
+    const file = new File([blob], `stairs-${way}.${blob.type === 'image/webp' ? 'webp' : 'png'}`, {
+      type: blob.type,
+    })
+    const saved = await picker().upload('data', folder, file, {}, { notify: false })
+    if (!saved?.path) throw new Error("the stairs picture couldn't be saved")
+    paths[way] = saved.path
+  }
+  return paths
 }

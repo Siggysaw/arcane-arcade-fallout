@@ -11,22 +11,43 @@ import {
   HALL_STYLES,
   ROOM_SHAPES,
   ROOM_DOORS,
+  CLOSETS,
+  ROOM_GAPS,
   CONDITIONS,
   styleOf,
-  generateMaze,
+  generateFloors,
   layOut,
+  makeRandom,
+  shuffle,
 } from './layout.mjs'
-import { trimStrip, paintArt, toUrl, uploadImages, niceName, saveArt, saveTiles } from './art.mjs'
+import {
+  fitStairs,
+  trimStrip,
+  paintArt,
+  paintStairs,
+  toUrl,
+  niceName,
+  saveArt,
+  saveTiles,
+  saveStairs,
+} from './art.mjs'
+import { chooseImages, closeImageBrowser } from './image-browser.mjs'
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api
 
 const APP_ID = 'map-generator'
-const FLAG = 'mazeGenerator' // under flags.world; the macro version used the same key
+const FLAG = 'mazeGenerator' // under flags.world; keep the key, maps already built use it
 const MAX_CELLS = 10000
 const WALL_WARNING = 2500
 const MAX_FLOOR_TILES = 4000 // most separate floor tiles one scene should hold
 const LIGHT_WARNING = 250
+const SURPRISE = 'surprise'
+// Never picked by surprise: the first is a pick of its own, the second would leave the map dark.
+const NO_SURPRISE = { direction: ['auto'], lights: ['none'] }
+const SLIDER = [10, 100] // grid squares the scene size sliders cover
 
+const NEW_FLAG = 'mapGeneratorScene' // the scene was made here, so its first level may be renamed
+const FLOOR_HEIGHT = 2 // grid squares from one floor to the next
 const RETURN_KEY = 'map-generator.return'
 // Added by the Fallout system's faulty-light.mjs. Without it, Foundry's own flicker is used.
 const FAULTY = 'faultyLight'
@@ -72,6 +93,14 @@ export default class MapGenerator extends ApplicationV2 {
       clear() {
         return this.clear()
       },
+      showFloor(event, target) {
+        this.floor = Number(target.dataset.floor)
+        this.showFloorTabs()
+        this.draw()
+      },
+      browseImages(event, target) {
+        return this.browseImages(target.dataset.kind, target.dataset.label)
+      },
       dropImage(event, target) {
         const { kind, path } = target.dataset
         this.settings[kind] = this.settings[kind].filter((p) => p !== path)
@@ -84,19 +113,32 @@ export default class MapGenerator extends ApplicationV2 {
   constructor(scene, level, options = {}) {
     super(options)
     this.scene = scene
-    // Only multi-level scenes (v14) need walls and lights pinned to the level being viewed.
-    this.level = level ?? null
+    const remembered = scene.flags?.world?.[FLAG] ?? {}
+    // The first floor goes on the level being viewed. If that is a floor this window added
+    // earlier, go back to the one it started from.
+    this.level =
+      (level && isMazeDoc(level) && scene.levels.get(remembered.baseLevel)) || level || null
+    // Scene levels arrived in v14. Scenes where the GM has already set up several levels keep
+    // them: this window then only fills the one being viewed.
+    const others = scene.levels?.filter((l) => !isMazeDoc(l) && l.id !== this.level?.id) ?? []
+    this.canStack = !!scene.levels && !!this.level && !others.length
+    // Only multi-level scenes need walls and lights pinned to a level.
     this.multiLevel = (scene.levels?.size ?? 0) > 1 && !!level
+    this.floors = [] // one { maze, plan } per floor, first floor first
+    this.floor = 0 // the one shown in the preview
     this.grid = scene.grid.size
     const squares = (px) => Math.max(1, Math.round(px / this.grid))
     this.original = { width: squares(scene.width), height: squares(scene.height) }
     this.images = new Map() // path -> loaded image, or null while loading or if broken
     this.strips = new Map() // wall path -> trimmed strip
+    this.choices = {} // dropdowns as the GM left them; settings holds what they came out as
     this.settings = {
       style: 'building',
       roomSize: 'medium',
       roomShapes: 'lots',
       hallStyle: 'mixed',
+      closets: 'some',
+      roomGaps: 'some',
       roomDoors: 'doors',
       goal: 'across',
       direction: 'auto',
@@ -104,9 +146,13 @@ export default class MapGenerator extends ApplicationV2 {
       exits: 1,
       complexity: 5,
       corridor: 2,
+      levels: 1,
+      levelWay: 'up',
+      stairways: 1,
       border: 0,
       floors: [],
       walls: [],
+      stairArt: [],
       rotateFloors: false,
       tileMode: 'separate',
       clearings: 'few',
@@ -116,9 +162,24 @@ export default class MapGenerator extends ApplicationV2 {
       condition: 'abandoned',
       dark: true,
       seed: Math.floor(Math.random() * 1e9),
-      ...(scene.flags?.world?.[FLAG] ?? {}),
+      ...remembered,
       ...this.original,
     }
+  }
+
+  /** The floor on show in the preview. */
+  get maze() {
+    return this.floors[this.floor]?.maze ?? null
+  }
+
+  get plan() {
+    return this.floors[this.floor]?.plan ?? null
+  }
+
+  /** Names players see when stairs ask whether to change floor. */
+  floorName(i) {
+    if (!i) return 'Ground Floor'
+    return this.settings.levelWay === 'down' ? `Sublevel ${i}` : `Floor ${i + 1}`
   }
 
   /** Ask which scene to work on, then open the generator for it. */
@@ -152,6 +213,7 @@ export default class MapGenerator extends ApplicationV2 {
       width: 4000,
       height: 3000,
       grid: { size: 100 },
+      flags: { world: { [NEW_FLAG]: true } },
     })
     if (!scene) return
     await scene.view()
@@ -175,17 +237,27 @@ export default class MapGenerator extends ApplicationV2 {
     const s = this.settings
     const images = (kind, label) => `
       <div class="mz-files"><span>${label}</span>
-        <label class="mz-pick">Add images<input type="file" multiple accept=".png,.webp,.jpg,.jpeg" data-pick="${kind}" aria-label="Add ${label.toLowerCase()} images"></label>
+        <button type="button" class="mz-pick" data-action="browseImages" data-kind="${kind}" data-label="${label}" aria-label="Browse ${label.toLowerCase()} images">Browse</button>
       </div>
       <div class="mz-thumbs" data-thumbs="${kind}"></div>`
     const number = (name, label, min, max) =>
       `<label class="mz-row"><span>${label}</span><input type="number" name="${name}" value="${s[name]}" min="${min}" max="${max}" step="1"></label>`
+    // The slider covers everyday sizes; the box next to the label takes any size.
+    const size = (name, label) => `
+      <div class="mz-size">
+        ${number(name, label, 3, 500)}
+        <input type="range" data-slider="${name}" value="${s[name]}" min="${Math.min(SLIDER[0], s[name])}" max="${Math.max(SLIDER[1], s[name])}" step="1" aria-label="${label}">
+      </div>`
     const select = (name, label, options) =>
-      `<label class="mz-row"><span>${label}</span><select name="${name}">${Object.entries(options)
+      `<label class="mz-row"><span>${label}</span><select name="${name}">${Object.entries({
+        // Hallways have a surprise of their own, which also checks what fits.
+        ...(name === 'hallStyle' ? {} : { [SURPRISE]: 'Surprise me' }),
+        ...options,
+      })
         .map(
           ([v, text]) => `<option value="${v}"${v === s[name] ? ' selected' : ''}>${text}</option>`,
         )
-        .join('')}</select></label>`
+        .join('')}</select><small data-picked="${name}"></small></label>`
     const check = (name, label, on) =>
       `<label class="mz-check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}><span>${label}</span></label>`
 
@@ -194,6 +266,12 @@ export default class MapGenerator extends ApplicationV2 {
     root.innerHTML = `
 <label class="mz-name"><span>Scene name</span><input type="text" data-scene-name value="${escapeText(this.scene.name)}" maxlength="120" autocomplete="off"></label>
 <div class="mz-form">
+  <h4>Map size, in grid squares</h4>
+  ${size('width', 'Scene width')}
+  ${size('height', 'Scene height')}
+  ${number('corridor', 'Hallway width', 1, 20)}
+  ${number('border', 'Empty border', 0, 50)}
+  <p class="mz-note" data-size-note></p>
   <h4>Layout</h4>
   ${select('style', 'Style', { building: 'Building', maze: 'Maze' })}
   ${select('goal', 'Solution', { across: 'Across the map', center: 'Center of the map' })}
@@ -204,20 +282,22 @@ export default class MapGenerator extends ApplicationV2 {
   <label class="mz-row"><span>Complexity: <b data-complexity></b></span><input type="range" name="complexity" min="1" max="10" step="1" value="${s.complexity}"></label>
   ${select('roomSize', 'Room size', Object.fromEntries(Object.entries(ROOM_SIZES).map(([k, v]) => [k, v.label])))}
   ${select('roomShapes', 'Room shapes', Object.fromEntries(Object.entries(ROOM_SHAPES).map(([k, v]) => [k, v.label])))}
+  ${select('closets', 'Closets and side rooms', Object.fromEntries(Object.entries(CLOSETS).map(([k, v]) => [k, v.label])))}
+  ${select('roomGaps', 'Room spacing', Object.fromEntries(Object.entries(ROOM_GAPS).map(([k, v]) => [k, v.label])))}
   ${select('hallStyle', 'Hallways', HALL_STYLES)}
   ${select('roomDoors', 'Room doors', Object.fromEntries(Object.entries(ROOM_DOORS).map(([k, v]) => [k, v.label])))}
   ${select('clearings', 'Combat clearings', { none: 'None', few: 'A few', some: 'Some', many: 'Many' })}
   ${select('openings', 'Entrances and exits', { gap: 'Open gaps', door: 'Closed doors', locked: 'Locked doors' })}
-  <h4>Size, in grid squares</h4>
-  ${number('width', 'Scene width', 3, 500)}
-  ${number('height', 'Scene height', 3, 500)}
-  ${number('corridor', 'Hallway width', 1, 20)}
-  ${number('border', 'Empty border', 0, 50)}
-  <p class="mz-note" data-size-note></p>
+  <h4 data-stack>Levels</h4>
+  ${number('levels', 'Number of floors', 1, 6)}
+  ${select('levelWay', 'Floors go', { up: 'Up', down: 'Down' })}
+  ${number('stairways', 'Stairs between floors', 1, 3)}
+  <p class="mz-note" data-stack data-level-note></p>
   <h4>Floor and walls</h4>
   ${images('floors', 'Floor')}
   ${check('rotateFloors', 'Randomly rotate floor tiles', s.rotateFloors)}
   ${images('walls', 'Wall')}
+  <div data-stack>${images('stairArt', 'Stairs')}</div>
   ${select('tileMode', 'Place as', { separate: 'Editable tiles', single: 'One image' })}
   <p class="mz-note">Multiple images supported</p>
   <h4>Lights</h4>
@@ -229,11 +309,13 @@ export default class MapGenerator extends ApplicationV2 {
   <p class="mz-note" data-dark-note></p>
 </div>
 <div class="mz-view">
+  <div class="mz-floors" role="group" aria-label="Floor shown in the preview" hidden></div>
   <div class="mz-stage"><canvas></canvas></div>
   <div class="mz-bar">
     <span class="mz-key" style="--key:#6fdc6f">Entrance</span>
     <span class="mz-key" style="--key:#ff9f43">Exit</span>
     <span class="mz-key" style="--key:#ffd166">Center goal</span>
+    <span class="mz-key" data-stair-key style="--key:#6db7ff">Stairs</span>
     <span>Dashed ring: flickering</span>
     <span>X: burnt out</span>
     ${check('showRoute', 'Show solution', true)}
@@ -257,15 +339,13 @@ export default class MapGenerator extends ApplicationV2 {
     super._onRender?.(context, options)
     const root = this.element.querySelector('.mz')
     this.root = root
-    for (const input of root.querySelectorAll('[data-pick]')) {
-      input.addEventListener('change', () => this.addImages(input))
-    }
     this.showThumbs()
     root
       .querySelector('[data-scene-name]')
       .addEventListener('change', (event) => this.renameScene(event.target))
     root.addEventListener('input', (event) => {
-      if (event.target.dataset.pick || 'sceneName' in event.target.dataset) return
+      if ('sceneName' in event.target.dataset) return
+      this.matchSlider(event.target)
       clearTimeout(this.timer)
       this.timer = setTimeout(() => this.refresh(), 80)
     })
@@ -283,6 +363,7 @@ export default class MapGenerator extends ApplicationV2 {
 
   _onClose(options) {
     clearTimeout(this.timer)
+    closeImageBrowser()
     super._onClose?.(options)
   }
 
@@ -306,31 +387,14 @@ export default class MapGenerator extends ApplicationV2 {
     }
   }
 
-  async addImages(input) {
-    const kind = input.dataset.pick
-    const files = [...input.files]
-    input.value = '' // lets the same file be picked again later
-    if (!files.length || this.busy) return
-    this.busy = true
-    this.updateButtons()
-    this.say(`Adding ${plural(files.length, 'image')}...`)
-    let error = null
-    try {
-      const paths = await uploadImages(files)
-      for (const path of paths) {
-        this.images.delete(path) // a file with the same name may have new contents
-        this.strips.delete(path)
-      }
-      this.settings[kind] = [...new Set([...this.settings[kind], ...paths])]
-    } catch (err) {
-      console.error('Map Generator |', err)
-      error = err
-    }
-    this.busy = false
-    if (!this.root?.isConnected) return
+  /** Choose the images for one list. Ones already in Foundry are used where they are. */
+  async browseImages(kind, label) {
+    if (this.busy) return
+    const chosen = await chooseImages({ kind, label, chosen: this.settings[kind] })
+    if (!chosen || this.busy || !this.root?.isConnected) return
+    this.settings[kind] = chosen
     this.showThumbs()
     this.refresh()
-    if (error) this.say(`Those images couldn't be added: ${error.message}`, true)
   }
 
   /** Saved as soon as the GM leaves the field, whether or not a map gets built. */
@@ -354,6 +418,45 @@ export default class MapGenerator extends ApplicationV2 {
     return this.root.querySelector(`[name="${name}"]`)
   }
 
+  /** Keep a size slider and its number box showing the same value. */
+  matchSlider(changed) {
+    if (changed.dataset.slider) {
+      this.field(changed.dataset.slider).value = changed.value
+      return
+    }
+    const slider = this.root.querySelector(`[data-slider="${changed.name}"]`)
+    const value = Number(changed.value)
+    if (!slider || !value) return
+    // Make room for a typed size outside the slider's range.
+    slider.min = Math.max(3, Math.min(SLIDER[0], value))
+    slider.max = Math.min(500, Math.max(SLIDER[1], value))
+    slider.value = value
+  }
+
+  /**
+   * What "Surprise me" stands for in one dropdown. Each dropdown has its own dice, thrown again
+   * only by Reroll, so changing one setting never changes the others.
+   */
+  surprise({ name, options }) {
+    const values = [...options]
+      .map((option) => option.value)
+      .filter((value) => value !== SURPRISE && !NO_SURPRISE[name]?.includes(value))
+    const salt = [...name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1e9, 7)
+    return values[Math.floor(makeRandom(this.settings.seed + salt)() * values.length)]
+  }
+
+  /** Show what each "Surprise me" came out as. */
+  showPicked() {
+    for (const note of this.root.querySelectorAll('[data-picked]')) {
+      const list = this.field(note.dataset.picked)
+      const value = this.settings[list.name]
+      const show = list.value === SURPRISE && !list.disabled
+      note.textContent = show
+        ? `Picked: ${[...list.options].find((option) => option.value === value)?.text ?? value}`
+        : ''
+    }
+  }
+
   readSettings() {
     const s = this.settings
     for (const el of this.root.querySelectorAll('.mz-form [name]')) {
@@ -362,7 +465,10 @@ export default class MapGenerator extends ApplicationV2 {
         const value = Math.round(Number(el.value))
         const min = el.name === 'exits' ? (s.goal === 'across' ? 1 : 0) : Number(el.min)
         s[el.name] = Math.min(Number(el.max), Math.max(min, Number.isFinite(value) ? value : min))
-      } else s[el.name] = el.value
+      } else {
+        this.choices[el.name] = el.value
+        s[el.name] = el.value === SURPRISE ? this.surprise(el) : el.value
+      }
     }
     return s
   }
@@ -423,12 +529,24 @@ export default class MapGenerator extends ApplicationV2 {
         ? 'The border leaves room outside the walls for tokens to gather.'
         : "The map fills the whole scene. Tokens outside its edge can't see creatures inside, so add a border of 3 or more if players start outside."
 
+    const stacked = this.canStack && s.levels > 1
+    for (const el of this.root.querySelectorAll('[data-stack]')) el.hidden = !this.canStack
+    this.field('levels').closest('label').hidden = !this.canStack
+    this.field('levelWay').closest('label').hidden = !stacked
+    this.field('stairways').closest('label').hidden = !stacked
+    this.root.querySelector('[data-stair-key]').hidden = !stacked
+    this.root.querySelector('[data-level-note]').textContent = stacked
+      ? `Entrances are on the first floor. The ${across ? 'exit' : 'center goal'} is on the last.`
+      : ''
+
     const rect = this.mazeRect(0, 0)
     const building = s.style === 'building'
     // Only show the settings that this style uses.
     for (const [name, on] of [
       ['roomSize', building],
       ['roomShapes', building],
+      ['closets', building],
+      ['roomGaps', building],
       ['hallStyle', building && across],
       ['roomDoors', building],
       ['clearings', !building],
@@ -439,8 +557,13 @@ export default class MapGenerator extends ApplicationV2 {
     const least = building ? 8 : 3
     const cols = Math.floor(rect.width / this.grid / unit + 1e-6)
     const rows = Math.floor(rect.height / this.grid / unit + 1e-6)
-    this.maze = null
-    this.plan = null
+    const levels = stacked ? s.levels : 1
+    const squares = levels * (rect.width / this.grid) * (rect.height / this.grid)
+    // A surprise shouldn't pick something that can't be built.
+    if (this.choices.tileMode === SURPRISE && s.floors.length && squares > MAX_FLOOR_TILES)
+      s.tileMode = 'single'
+    this.showPicked()
+    this.floors = []
     if (building && (cols < least || rows < least)) {
       this.say('A building needs at least 8 by 8 squares inside the border.', true)
     } else if (cols < least || rows < least) {
@@ -453,40 +576,78 @@ export default class MapGenerator extends ApplicationV2 {
         `That would be ${(cols * rows).toLocaleString()} cells, which could freeze Foundry. Use wider corridors or a smaller scene.`,
         true,
       )
-    } else if (
-      s.tileMode === 'separate' &&
-      s.floors.length &&
-      (rect.width / this.grid) * (rect.height / this.grid) > MAX_FLOOR_TILES
-    ) {
+    } else if (s.tileMode === 'separate' && s.floors.length && squares > MAX_FLOOR_TILES) {
       this.say(
-        `That would need more than ${MAX_FLOOR_TILES.toLocaleString()} floor tiles, which could freeze Foundry. Set "Place as" to "One image" or make the scene smaller.`,
+        `That would need more than ${MAX_FLOOR_TILES.toLocaleString()} floor tiles, which could freeze Foundry. Set "Place as" to "One image", or use fewer floors or a smaller scene.`,
         true,
       )
     } else {
-      this.maze = generateMaze({ ...s, cols, rows, corridor: unit, hall: Math.min(s.corridor, 6) })
       const d = this.scene.dimensions
       this.origin = { x: d.sceneX, y: d.sceneY }
-      this.plan = layOut(this.maze, this.mazeRect(d.sceneX, d.sceneY), this.grid)
-      const steps = Math.round(this.maze.routeCells * unit)
-      const placed = this.maze.openings.filter((p) => p.kind === 'entrance').length
-      const exits = this.maze.openings.length - placed
-      const cut =
-        placed < s.entrances || exits < s.exits
-          ? ` Only ${plural(placed, 'entrance')} and ${plural(exits, 'exit')} fit at this size.`
-          : ''
-      const heavy =
-        this.plan.walls.length > WALL_WARNING || this.plan.lights.length > LIGHT_WARNING
-          ? ' That is a lot for slower computers; wider corridors or fewer lights will help.'
-          : ''
-      const rooms = building
-        ? `${plural(this.maze.areas.filter((a) => !a.hall).length, 'room')}. `
-        : ''
-      this.say(
-        `Solvable. ${rooms}The shortest route is about ${steps} squares. Uses ${plural(this.plan.walls.length, 'wall')} and ${plural(this.plan.lights.length, 'light')}${this.lightSummary()}.${cut}${heavy}`,
-      )
+      try {
+        this.floors = generateFloors({
+          ...s,
+          levels,
+          cols,
+          rows,
+          corridor: unit,
+          hall: Math.min(s.corridor, 6),
+        }).map((maze) => ({
+          maze,
+          plan: layOut(maze, this.mazeRect(d.sceneX, d.sceneY), this.grid),
+        }))
+        this.say(this.summary(unit))
+      } catch (err) {
+        console.error('Map Generator |', err)
+        this.say(`That layout didn't work out: ${err.message}. Try Reroll or a bigger scene.`, true)
+      }
     }
+    this.showFloorTabs()
     this.updateButtons()
     this.draw()
+  }
+
+  /** One line about the whole map, all floors together. */
+  summary(unit) {
+    const s = this.settings
+    const total = (count) => this.floors.reduce((sum, floor) => sum + count(floor), 0)
+    const steps = Math.round(total(({ maze }) => maze.routeCells) * unit)
+    const placed = this.floors[0].maze.openings.filter((p) => p.kind === 'entrance').length
+    const exits = this.floors.at(-1).maze.openings.filter((p) => p.kind === 'exit').length
+    const walls = total(({ plan }) => plan.walls.length)
+    const lights = total(({ plan }) => plan.lights.length)
+    const rooms = total(({ maze }) => maze.areas?.filter((a) => !a.hall && !a.solid).length ?? 0)
+    const parts = [this.floors.every(({ maze }) => maze.solvable) ? 'Solvable.' : 'Not solvable.']
+    if (this.floors.length > 1) parts.push(`${this.floors.length} floors.`)
+    if (rooms) parts.push(`${plural(rooms, 'room')}.`)
+    parts.push(
+      `The shortest route is about ${steps} squares.`,
+      `Uses ${plural(walls, 'wall')} and ${plural(lights, 'light')}${this.lightSummary()}.`,
+    )
+    if (placed < s.entrances || exits < s.exits)
+      parts.push(
+        `Only ${plural(placed, 'entrance')} and ${plural(exits, 'exit')} fit at this size.`,
+      )
+    if (walls > WALL_WARNING || lights > LIGHT_WARNING)
+      parts.push('That is a lot for slower computers; wider hallways or fewer lights will help.')
+    return parts.join(' ')
+  }
+
+  /** Buttons for choosing which floor the preview shows. */
+  showFloorTabs() {
+    const box = this.root.querySelector('.mz-floors')
+    if (this.floor >= this.floors.length) this.floor = 0
+    box.hidden = this.floors.length < 2
+    box.replaceChildren(
+      ...(box.hidden ? [] : this.floors).map((_, i) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        Object.assign(button.dataset, { action: 'showFloor', floor: i })
+        button.textContent = this.floorName(i)
+        button.setAttribute('aria-pressed', String(i === this.floor))
+        return button
+      }),
+    )
   }
 
   loadImage(path) {
@@ -511,7 +672,7 @@ export default class MapGenerator extends ApplicationV2 {
   }
 
   /** The chosen floor and wall images, or null when none are chosen or loaded yet. */
-  getArt() {
+  getArt(seed = this.maze?.seed) {
     const s = this.settings
     const floors = s.floors.map((f) => this.loadImage(f)).filter(Boolean)
     const strips = s.walls
@@ -520,13 +681,30 @@ export default class MapGenerator extends ApplicationV2 {
         if (!this.strips.has(f)) this.strips.set(f, trimStrip(this.images.get(f)))
         return this.strips.get(f)
       })
-    return floors.length || strips.length
-      ? { floors, strips, seed: s.seed, rotate: s.rotateFloors }
-      : null
+    return floors.length || strips.length ? { floors, strips, seed, rotate: s.rotateFloors } : null
+  }
+
+  /**
+   * The image for one end of a flight of stairs, as { path, image }, or null for the built-in
+   * picture. Both ends of a flight always get the same one, and images are never turned.
+   */
+  stairImage(index, { to, x, y }) {
+    const paths = this.settings.stairArt
+    if (!paths.length) return null
+    const lower = Math.min(index, to)
+    const flights = this.floors.flatMap(({ plan }, i) =>
+      plan.stairs.filter((k) => k.to > i).map((k) => ({ ...k, from: i })),
+    )
+    const n = flights.findIndex((k) => k.from === lower && k.x === x && k.y === y)
+    // Every image is used once before any repeats.
+    const order = shuffle([...paths], makeRandom(this.settings.seed + 9))
+    const path = order[Math.max(0, n) % order.length]
+    return { path, image: this.loadImage(path) }
   }
 
   lightSummary() {
-    const count = (state) => this.plan.lights.filter((l) => l.state === state).length
+    const lights = this.floors.flatMap(({ plan }) => plan.lights)
+    const count = (state) => lights.filter((l) => l.state === state).length
     const parts = [
       [count('flicker'), 'flickering'],
       [count('dead'), 'burnt out'],
@@ -540,7 +718,10 @@ export default class MapGenerator extends ApplicationV2 {
     button('build').disabled = this.busy || !this.plan
     button('reroll').disabled = !!this.busy
     button('clear').disabled =
-      this.busy || !['walls', 'lights', 'tiles'].some((name) => this.scene[name].some(isMazeDoc))
+      this.busy ||
+      !['walls', 'lights', 'tiles', 'regions', 'levels'].some((name) =>
+        this.scene[name]?.some(isMazeDoc),
+      )
   }
 
   say(text, bad = false) {
@@ -574,7 +755,7 @@ export default class MapGenerator extends ApplicationV2 {
     g.translate(pad, pad)
     g.fillStyle = '#1d2117'
     g.fillRect(0, 0, w, h)
-    if (this.image) {
+    if (this.image && !this.floor) {
       g.globalAlpha = 0.45
       g.drawImage(this.image, 0, 0, w, h)
       g.globalAlpha = 1
@@ -590,6 +771,17 @@ export default class MapGenerator extends ApplicationV2 {
       g.translate(-this.origin.x * scale, -this.origin.y * scale)
       paintArt(g, this.plan, art, this.grid, scale)
       g.restore()
+    }
+    {
+      // Solid ground between rooms.
+      g.fillStyle = '#0b0c08'
+      const { xs, ys, roomOf, solidRoom } = this.plan
+      roomOf?.forEach((room, cell) => {
+        if (!solidRoom[room]) return
+        const c = cell % (xs.length - 1)
+        const r = Math.floor(cell / (xs.length - 1))
+        g.fillRect(X(xs[c]), Y(ys[r]), X(xs[c + 1]) - X(xs[c]) + 0.5, Y(ys[r + 1]) - Y(ys[r]) + 0.5)
+      })
     }
     if (chamber) {
       g.fillStyle = 'rgba(255, 209, 102, 0.35)'
@@ -673,6 +865,20 @@ export default class MapGenerator extends ApplicationV2 {
     }
     g.stroke()
 
+    for (const spot of this.plan.stairs) {
+      const { x, y, width: w1, height: h1, to } = spot
+      const up = to > this.floor === (this.settings.levelWay !== 'down')
+      this.steps ??= { up: paintStairs(96, true), down: paintStairs(96, false) }
+      const own = this.stairImage(this.floor, spot)?.image
+      if (own) {
+        const box = fitStairs(own, spot)
+        g.drawImage(own, X(box.x), Y(box.y), box.width * scale, box.height * scale)
+      } else g.drawImage(this.steps[up ? 'up' : 'down'], X(x), Y(y), w1 * scale, h1 * scale)
+      g.strokeStyle = '#6db7ff'
+      g.lineWidth = 2
+      g.strokeRect(X(x), Y(y), w1 * scale, h1 * scale)
+    }
+
     // Arrows point into the maze at entrances and out of it at exits.
     for (const p of openings) {
       const [x1, y1, x2, y2] = p.c
@@ -696,10 +902,19 @@ export default class MapGenerator extends ApplicationV2 {
     }
   }
 
-  /** Walls or lights that affect the level being built on. */
+  /** Levels this map covers: the first floor plus any floors added here earlier. */
+  get ownLevels() {
+    const added = this.scene.levels?.filter(isMazeDoc).map((l) => l.id) ?? []
+    return new Set([this.level?.id, ...(this.canStack ? added : [])])
+  }
+
+  /** Documents on the levels this map covers. */
   existing(collection) {
-    return collection.filter(
-      (doc) => !this.multiLevel || !doc.levels?.size || doc.levels.has(this.level.id),
+    const own = this.ownLevels
+    return (
+      collection?.filter(
+        (doc) => !this.multiLevel || !doc.levels?.size || [...doc.levels].some((id) => own.has(id)),
+      ) ?? []
     )
   }
 
@@ -714,7 +929,7 @@ export default class MapGenerator extends ApplicationV2 {
     if (!walls.length) return { walls: [], lights: oldLights, tiles: oldTiles }
 
     const mixed = oldWalls.length > 0 && oldWalls.length < walls.length
-    const where = this.multiLevel ? 'This level' : 'This scene'
+    const where = this.multiLevel && !this.canStack ? 'This level' : 'This scene'
     const buttons = [
       {
         action: 'erase',
@@ -738,7 +953,7 @@ export default class MapGenerator extends ApplicationV2 {
       content: `
         <p>${where} already has ${plural(walls.length, 'wall')}${oldWalls.length ? `, ${oldWalls.length} from an earlier map` : ''}. Erase the walls and regenerate?</p>
         ${oldTiles.length > 1 ? '<p>Generated floor and wall tiles are replaced, including any you edited.</p>' : ''}
-        ${this.multiLevel ? '<p>Walls shared with other levels are included.</p>' : ''}
+        ${this.multiLevel && !this.canStack ? '<p>Walls shared with other levels are included.</p>' : ''}
         ${!oldWalls.length && walls.length ? '<p>If you keep them, they could block the route through the map.</p>' : ''}
         ${otherLights.length ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="otherLights"> Also erase ${plural(otherLights.length, 'light')} that didn't come from the generator</label>` : ''}`,
       buttons,
@@ -774,13 +989,15 @@ export default class MapGenerator extends ApplicationV2 {
   }
 
   async place() {
-    const { scene, maze } = this
+    const { scene } = this
     const s = { ...this.settings }
+    const count = this.floors.length
     const remove = await this.askAboutExisting()
     if (!remove) return null
-    const oldWallIds = remove.walls.map((d) => d.id)
-    const oldLightIds = remove.lights.map((d) => d.id)
-    const oldTileIds = remove.tiles.map((d) => d.id)
+    remove.regions = this.existing(scene.regions).filter(isMazeDoc)
+    const old = Object.fromEntries(
+      Object.entries(remove).map(([k, docs]) => [k, docs.map((d) => d.id)]),
+    )
     this.say('Building...')
 
     const update = {}
@@ -790,7 +1007,11 @@ export default class MapGenerator extends ApplicationV2 {
       update['environment.globalLight.enabled'] = false
     }
     const { width, height, ...remembered } = s
-    update[`flags.world.${FLAG}`] = remembered
+    update[`flags.world.${FLAG}`] = {
+      ...remembered,
+      ...this.choices,
+      baseLevel: this.level?.id ?? null,
+    }
     const redraws = this.resized
     await scene.update(update)
     if (redraws) await waitForCanvas(scene)
@@ -799,18 +1020,136 @@ export default class MapGenerator extends ApplicationV2 {
     // Padding can shift the map when the size changes, so measure again before placing.
     const d = scene.dimensions
     this.origin = { x: d.sceneX, y: d.sceneY }
-    const plan = (this.plan = layOut(maze, this.mazeRect(d.sceneX, d.sceneY), this.grid))
+    const rect = this.mazeRect(d.sceneX, d.sceneY)
+    for (const floor of this.floors) floor.plan = layOut(floor.maze, rect, this.grid)
 
+    if (count > 1) s.stairArt.forEach((f) => this.loadImage(f))
+    await this.loading // full-size images may still be on their way
+    const art = this.getArt()
+    if (
+      (art?.floors.length ?? 0) < s.floors.length ||
+      (count > 1 && s.stairArt.some((f) => !this.loadImage(f))) ||
+      (art?.strips.length ?? 0) < s.walls.length
+    ) {
+      throw new Error("an image couldn't be loaded; remove it from the list and try again")
+    }
+
+    const steps = count > 1 && !s.stairArt.length ? await saveStairs() : null
+    const { levels, spare } = await this.prepareLevels(count)
+    const made = { Tile: [], Wall: [], AmbientLight: [], Region: [] }
+    for (const [index, level] of levels.entries()) {
+      const { tiles, walls, lights } = await this.floorData(index, level, s, steps)
+      made.Tile.push(...tiles)
+      made.Wall.push(...walls)
+      made.AmbientLight.push(...lights)
+      made.Region.push(...this.stairRegions(index, levels))
+    }
+
+    // Create first and erase second: if anything fails, the old walls are still there.
+    this.say('Building...')
+    for (const [type, data] of Object.entries(made)) await createInBatches(scene, type, data)
+    if (old.tiles.length) await scene.deleteEmbeddedDocuments('Tile', old.tiles)
+    if (old.walls.length) await scene.deleteEmbeddedDocuments('Wall', old.walls)
+    if (old.lights.length) await scene.deleteEmbeddedDocuments('AmbientLight', old.lights)
+    if (old.regions.length) await scene.deleteEmbeddedDocuments('Region', old.regions)
+    await this.removeLevels(spare)
+    this.draw()
+    // Everything is saved by now. New lights only work after a reload, and players looking at
+    // this scene need it as well.
+    if (game.users.some((u) => u.active && !u.isSelf && u.viewedScene === scene.id))
+      game.socket.emit('reload')
+    // A reload lands on the active scene, so leave a note to come back to this one.
+    try {
+      sessionStorage.setItem(RETURN_KEY, scene.id)
+    } catch {
+      /* storage is optional */
+    }
+    setTimeout(() => window.location.reload(), 500)
+    return 'Built. Reloading Foundry... Open the generator again to reroll with these settings.'
+  }
+
+  /**
+   * Give every floor a scene level. The first floor keeps the level it is on; floors from an
+   * earlier build are reused. Levels no longer needed come back as spare.
+   */
+  async prepareLevels(count) {
+    const { scene } = this
+    const added = this.canStack
+      ? scene.levels.filter((l) => isMazeDoc(l) && l.id !== this.level.id)
+      : []
+    if (count < 2) return { levels: [this.level], spare: added }
+    const down = this.settings.levelWay === 'down'
+    const height = FLOOR_HEIGHT * scene.grid.distance
+    const now = this.level.elevation?.bottom
+    const ground = Number.isFinite(now) ? now : 0
+    const range = (i) => {
+      const bottom = ground + (down ? -i : i) * height
+      return { bottom, top: bottom + height }
+    }
+    const changes = [{ _id: this.level.id, elevation: range(0) }]
+    if (scene.flags?.world?.[NEW_FLAG]) changes[0].name = this.floorName(0)
+    const reused = added.slice(0, count - 1)
+    reused.forEach((l, i) =>
+      changes.push({ _id: l.id, name: this.floorName(i + 1), elevation: range(i + 1) }),
+    )
+    await scene.updateEmbeddedDocuments('Level', changes)
+    const missing = []
+    for (let i = reused.length + 1; i < count; i++) {
+      missing.push({
+        name: this.floorName(i),
+        elevation: range(i),
+        flags: { world: { [FLAG]: true } },
+      })
+    }
+    const created = missing.length ? await scene.createEmbeddedDocuments('Level', missing) : []
+    this.multiLevel = true
+    return { levels: [this.level, ...reused, ...created], spare: added.slice(count - 1) }
+  }
+
+  /** Delete floors that are no longer used, unless the GM has put something of their own there. */
+  async removeLevels(levels) {
+    const { scene } = this
+    const kinds = ['tokens', 'walls', 'lights', 'tiles', 'regions', 'drawings', 'notes', 'sounds']
+    const empty = levels.filter(
+      ({ id }) =>
+        !kinds.some((kind) =>
+          scene[kind]?.some((doc) => doc.level === id || doc.levels?.has?.(id)),
+        ),
+    )
+    if (empty.length)
+      await scene.deleteEmbeddedDocuments(
+        'Level',
+        empty.map((l) => l.id),
+      )
+    this.multiLevel = (scene.levels?.size ?? 0) > 1 && !!this.level
+    return levels.length - empty.length
+  }
+
+  /** Stairs up from one floor: a region that offers to move tokens between its two levels. */
+  stairRegions(index, levels) {
+    return this.floors[index].plan.stairs
+      .filter(({ to }) => to > index)
+      .map(({ to, x, y, width, height }) => ({
+        name: `Stairs: ${this.floorName(index)} to ${this.floorName(to)}`,
+        color: '#6db7ff',
+        shapes: [{ type: 'rectangle', x, y, width, height, rotation: 0, anchorX: 0, anchorY: 0 }],
+        elevation: { bottom: null, top: null },
+        levels: [levels[index].id, levels[to].id],
+        behaviors: [{ type: 'changeLevel', name: 'Change level', system: { movementActions: [] } }],
+        flags: { world: { [FLAG]: true } },
+      }))
+  }
+
+  /** Everything that goes on one floor. */
+  async floorData(index, level, s, steps) {
+    const { scene } = this
+    const { maze, plan } = this.floors[index]
+    const art = this.getArt(maze.seed)
     const tag = (documentName) => {
       const data = { flags: { world: { [FLAG]: true } } }
       const fields = CONFIG[documentName].documentClass.schema?.fields ?? {}
-      if (this.multiLevel && 'levels' in fields) data.levels = [this.level.id]
+      if (this.multiLevel && 'levels' in fields) data.levels = [level.id]
       return data
-    }
-    await this.loading // full-size images may still be on their way
-    const art = this.getArt()
-    if ((art?.floors.length ?? 0) < s.floors.length || (art?.strips.length ?? 0) < s.walls.length) {
-      throw new Error("an image couldn't be loaded; remove it from the list and try again")
     }
     // No restriction values given = Foundry's own standard wall. With wall art, sight and light
     // use the terrain setting: they pass the near face, show the art, and stop at the far face.
@@ -833,7 +1172,7 @@ export default class MapGenerator extends ApplicationV2 {
         walls.push({ c: p.c, door: CONST.WALL_DOOR_TYPES.DOOR, ds, ...tag('Wall') })
     }
     const perSquare = scene.grid.distance
-    const elevation = this.multiLevel ? this.level.elevation?.bottom : null
+    const elevation = this.multiLevel ? level.elevation?.bottom : null
     const lights = plan.lights.map((l) => {
       const reach = Math.max(5, l.squares + 2)
       const style = styleOf(s.lightStyle, l.tint)
@@ -862,22 +1201,34 @@ export default class MapGenerator extends ApplicationV2 {
     })
 
     let tiles = []
+    const separate = s.tileMode === 'separate'
+    const pieces = []
     if (art) {
-      this.say('Painting the floor and walls...')
-      const separate = s.tileMode === 'separate'
-      const pieces = separate
+      this.say(
+        `Painting ${this.floors.length > 1 ? this.floorName(index) : 'the floor and walls'}...`,
+      )
+      const saved = separate
         ? await saveTiles(
             plan,
             art,
-            { floors: s.floors.map(niceName), walls: s.walls.map(niceName) },
+            {
+              floors: s.floors.map(niceName),
+              walls: s.walls.map(niceName),
+            },
             this.grid,
           )
-        : await saveArt(
-            `${scene.id}${this.multiLevel ? `-${this.level.id}` : ''}`,
-            plan,
-            art,
-            this.grid,
-          )
+        : await saveArt(`${scene.id}${this.multiLevel ? `-${level.id}` : ''}`, plan, art, this.grid)
+      pieces.push(...saved)
+    }
+    for (const spot of plan.stairs) {
+      const { to, ...box } = spot
+      const own = this.stairImage(index, spot)
+      const up = to > index === (s.levelWay !== 'down')
+      const name = `Stairs to ${this.floorName(to)}`
+      if (own) pieces.push({ ...fitStairs(own.image, box), name, src: own.path, sort: -940 })
+      else pieces.push({ ...box, name, src: steps[up ? 'up' : 'down'], sort: -940 })
+    }
+    if (pieces.length) {
       const named = 'name' in (CONFIG.Tile.documentClass.schema?.fields ?? {})
       const base = tag('Tile')
       // From v14 on, a tile's x and y mark its center; before that, its top-left corner.
@@ -895,53 +1246,41 @@ export default class MapGenerator extends ApplicationV2 {
         ...(Number.isFinite(elevation) ? { elevation } : {}),
         ...base,
       }))
-      this.say('Building...')
     }
-
-    // Create first and erase second: if anything fails, the old walls are still there.
-    await createInBatches(scene, 'Tile', tiles)
-    await createInBatches(scene, 'Wall', walls)
-    await createInBatches(scene, 'AmbientLight', lights)
-    if (oldTileIds.length) await scene.deleteEmbeddedDocuments('Tile', oldTileIds)
-    if (oldWallIds.length) await scene.deleteEmbeddedDocuments('Wall', oldWallIds)
-    if (oldLightIds.length) await scene.deleteEmbeddedDocuments('AmbientLight', oldLightIds)
-    this.draw()
-    // Everything is saved by now. New lights only work after a reload, and players looking at
-    // this scene need it as well.
-    if (game.users.some((u) => u.active && !u.isSelf && u.viewedScene === scene.id))
-      game.socket.emit('reload')
-    // A reload lands on the active scene, so leave a note to come back to this one.
-    try {
-      sessionStorage.setItem(RETURN_KEY, scene.id)
-    } catch {
-      /* storage is optional */
-    }
-    setTimeout(() => window.location.reload(), 500)
-    return 'Built. Reloading Foundry... Open the generator again to reroll with these settings.'
+    return { tiles, walls, lights }
   }
 
   async clear() {
     if (this.busy) return
-    const walls = this.existing(this.scene.walls)
-      .filter(isMazeDoc)
-      .map((d) => d.id)
-    const lights = this.existing(this.scene.lights)
-      .filter(isMazeDoc)
-      .map((d) => d.id)
-    const tiles = this.existing(this.scene.tiles)
-      .filter(isMazeDoc)
-      .map((d) => d.id)
-    if (!walls.length && !lights.length && !tiles.length)
+    const { scene } = this
+    const mine = (name) =>
+      this.existing(scene[name])
+        .filter(isMazeDoc)
+        .map((d) => d.id)
+    const found = {
+      Tile: mine('tiles'),
+      Wall: mine('walls'),
+      AmbientLight: mine('lights'),
+      Region: mine('regions'),
+    }
+    const levels = this.canStack
+      ? scene.levels.filter((l) => isMazeDoc(l) && l.id !== this.level.id)
+      : []
+    if (!levels.length && Object.values(found).every((ids) => !ids.length))
       return this.say('There is no generated map here to remove.')
     this.busy = true
     this.updateButtons()
     try {
-      if (tiles.length) await this.scene.deleteEmbeddedDocuments('Tile', tiles)
-      if (walls.length) await this.scene.deleteEmbeddedDocuments('Wall', walls)
-      if (lights.length) await this.scene.deleteEmbeddedDocuments('AmbientLight', lights)
-      this.say(
-        `Removed ${plural(walls.length, 'wall')} and ${plural(lights.length, 'light')}. The generated floor is gone too. Your own walls, lights and tiles were left alone.`,
-      )
+      for (const [type, ids] of Object.entries(found)) {
+        if (ids.length) await scene.deleteEmbeddedDocuments(type, ids)
+      }
+      const kept = levels.length ? await this.removeLevels(levels) : 0
+      const parts = [
+        `Removed ${plural(found.Wall.length, 'wall')} and ${plural(found.AmbientLight.length, 'light')}.`,
+        'The generated floor is gone too. Your own walls, lights and tiles were left alone.',
+      ]
+      if (kept) parts.push(`${plural(kept, 'floor')} stayed because something of yours is on it.`)
+      this.say(parts.join(' '))
     } catch (err) {
       console.error('Map Generator |', err)
       this.say(`Couldn't remove everything: ${err.message}`, true)

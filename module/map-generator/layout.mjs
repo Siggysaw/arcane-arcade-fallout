@@ -43,9 +43,22 @@ export const HALL_STYLES = {
 }
 // Chance that a room joins its neighbor into an L or T, and that a room gets cut or rounded corners.
 export const ROOM_SHAPES = {
-  plain: { label: 'Rectangles only', join: 0, corners: 0 },
-  some: { label: 'Some variety', join: 0.12, corners: 0.35 },
-  lots: { label: 'Lots of variety', join: 0.25, corners: 0.7 },
+  plain: { label: 'Rectangles only', join: 0, corners: 0, notches: 0 },
+  some: { label: 'Some variety', join: 0.12, corners: 0.35, notches: 0.3 },
+  lots: { label: 'Lots of variety', join: 0.25, corners: 0.55, notches: 0.75 },
+}
+// Chance that a room holds a closet or side office of its own.
+export const CLOSETS = {
+  none: { label: 'None', chance: 0 },
+  some: { label: 'Some', chance: 0.3 },
+  lots: { label: 'Lots', chance: 0.6 },
+}
+// Chance that a room pulls away from its neighbors, leaving solid ground between them, and that
+// a room is left out altogether.
+export const ROOM_GAPS = {
+  none: { label: 'Packed together', pull: 0, drop: 0 },
+  some: { label: 'Some gaps', pull: 0.35, drop: 0.08 },
+  lots: { label: 'Spread out', pull: 0.8, drop: 0.18 },
 }
 // Share of doorways between rooms that have lost their door.
 export const ROOM_DOORS = {
@@ -608,6 +621,20 @@ function carveBuilding(o, openings, rnd) {
   for (let i = areas.length - 1; i >= 0; i--) if (!areas[i].rects.length) areas.splice(i, 1)
   paint()
 
+  reshapeRooms(
+    { cols, rows, areas, roomOf },
+    new Set([
+      ...openings.map((p) => roomOf[p.cell]),
+      chamber ? roomOf[chamber.r * cols + chamber.c] : -1,
+    ]),
+    {
+      notches: shapes.notches,
+      closets: (CLOSETS[o.closets] ?? CLOSETS.some).chance,
+      ...(ROOM_GAPS[o.roomGaps] ?? ROOM_GAPS.some),
+    },
+    rnd,
+  )
+
   const shared = borders()
   const entry = roomOf[openings.find((p) => p.kind === 'entrance').cell]
   const goalCells = chamber
@@ -618,6 +645,7 @@ function carveBuilding(o, openings, rnd) {
     : openings.filter((p) => p.kind === 'exit').map((p) => p.cell)
   const goal = roomOf[goalCells[0]]
   const links = [...shared]
+    .filter(([key]) => !key.split(',').some((id) => areas[id].solid))
     .map(([key, edges]) => {
       const [a, b] = key.split(',').map(Number)
       const halls = Number(areas[a].hall) + Number(areas[b].hall)
@@ -628,9 +656,12 @@ function carveBuilding(o, openings, rnd) {
           : halls === 2
             ? 5 + rnd()
             : 1.2 + (10 - complexity) * 0.15 + rnd() * 1.5
+      // A closet is reached through the room it sits in.
+      const closet = areas[a].within !== undefined ? a : areas[b].within !== undefined ? b : -1
+      if (closet >= 0) cost = areas[closet].within === (closet === a ? b : a) ? 0.5 : cost + 6
       if ((a === goal || b === goal) && halls === 1) cost += complexity * 0.3
       if ((a === entry && b === goal) || (a === goal && b === entry)) cost += 20
-      return { a, b, edges, cost, halls }
+      return { a, b, edges, cost, halls, closet: closet >= 0 }
     })
     .sort((x, y) => x.cost - y.cost)
 
@@ -647,12 +678,15 @@ function carveBuilding(o, openings, rnd) {
     }
   }
   const loops = Math.round(areas.length * (0.08 + (0.3 * (10 - complexity)) / 9))
-  const allowed = spare.filter((l) => l.cost < 20 && l.halls < 2 && l.a !== goal && l.b !== goal)
+  const allowed = spare.filter(
+    (l) => l.cost < 20 && l.halls < 2 && !l.closet && l.a !== goal && l.b !== goal,
+  )
   used.push(...shuffle(allowed, rnd).slice(0, loops))
 
   const east = new Uint8Array(count)
   const south = new Uint8Array(count)
-  const blocked = new Uint8Array(count) // squares lost behind a cut corner
+  // Squares nobody can stand on: solid ground between rooms, and later what cut corners take.
+  const blocked = Uint8Array.from(roomOf, (id) => (areas[id].solid ? 1 : 0))
   const isOpen = (a, b) => {
     if (blocked[a] || blocked[b]) return false
     const lo = Math.min(a, b)
@@ -731,6 +765,271 @@ function carveBuilding(o, openings, rnd) {
   return maze
 }
 
+/** Split a set of squares into rectangles, biggest first. */
+function toRects(cells, cols) {
+  const left = new Set(cells)
+  const rects = []
+  while (left.size) {
+    let best = null
+    for (const cell of left) {
+      if (left.has(cell - 1) && cell % cols && left.has(cell - cols)) continue // not a top-left corner
+      const c = cell % cols
+      let limit = cols - c
+      for (let h = 1; left.has(cell + (h - 1) * cols); h++) {
+        let w = 0
+        while (w < limit && left.has(cell + (h - 1) * cols + w)) w++
+        limit = w
+        if (!best || w * h > best.w * best.h) best = { c, r: Math.floor(cell / cols), w, h }
+      }
+    }
+    for (let y = 0; y < best.h; y++) {
+      for (let x = 0; x < best.w; x++) left.delete((best.r + y) * cols + best.c + x)
+    }
+    rects.push(best)
+  }
+  return rects
+}
+
+/**
+ * Break up the plain blocks: rooms trade bites with their neighbors, closets are carved inside
+ * them, and solid ground opens up between them. Every change is undone if it would leave a room
+ * too thin to stand in or cut off from the rest.
+ */
+function reshapeRooms({ cols, rows, areas, roomOf }, special, chance, rnd) {
+  if (!chance.notches && !chance.closets && !chance.pull && !chance.drop) return
+  const count = cols * rows
+  const SOLID = -1
+  const cellsIn = areas.map(() => new Set())
+  roomOf.forEach((id, cell) => cellsIn[id].add(cell))
+  const between = (a, b) => a + Math.floor(rnd() * (b - a + 1))
+  const near = (cell) => {
+    const c = cell % cols
+    const out = []
+    if (c > 0) out.push(cell - 1)
+    if (c < cols - 1) out.push(cell + 1)
+    if (cell >= cols) out.push(cell - cols)
+    if (cell < count - cols) out.push(cell + cols)
+    return out
+  }
+
+  // In one piece, and at least two squares wide everywhere.
+  const sound = (cells, least) => {
+    if (cells.size < least) return false
+    const has = (cell, dx, dy) => {
+      const c = (cell % cols) + dx
+      return c >= 0 && c < cols && cells.has(cell + dx + dy * cols)
+    }
+    for (const cell of cells) {
+      const roomy = [1, -1].some((dx) =>
+        [1, -1].some((dy) => has(cell, dx, 0) && has(cell, 0, dy) && has(cell, dx, dy)),
+      )
+      if (!roomy) return false
+    }
+    const [first] = cells
+    const seen = new Set([first])
+    const queue = [first]
+    for (let q = 0; q < queue.length; q++) {
+      for (const n of near(queue[q])) {
+        if (cells.has(n) && !seen.has(n)) {
+          seen.add(n)
+          queue.push(n)
+        }
+      }
+    }
+    return seen.size === cells.size
+  }
+
+  // Does every room still touch a room that leads to all the others?
+  const linked = () => {
+    const group = areas.map((_, i) => i)
+    const root = (i) => {
+      while (group[i] !== i) i = group[i] = group[group[i]]
+      return i
+    }
+    for (let cell = 0; cell < count; cell++) {
+      const id = roomOf[cell]
+      if (id === SOLID) continue
+      if (cell % cols < cols - 1 && roomOf[cell + 1] !== SOLID)
+        group[root(id)] = root(roomOf[cell + 1])
+      if (cell + cols < count && roomOf[cell + cols] !== SOLID)
+        group[root(id)] = root(roomOf[cell + cols])
+    }
+    let main = -1
+    return areas.every((_, i) => {
+      if (!cellsIn[i].size) return true
+      if (main < 0) main = root(i)
+      return root(i) === main
+    })
+  }
+
+  /** Move squares from one area to another (or to solid ground) if that leaves a sound plan. */
+  const move = (cells, from, to, least) => {
+    const rest = new Set(cellsIn[from])
+    for (const cell of cells) rest.delete(cell)
+    if (rest.size ? !sound(rest, least) : to !== SOLID) return false
+    if (to !== SOLID && !sound(new Set([...cellsIn[to], ...cells]), 4)) return false
+    for (const cell of cells) roomOf[cell] = to
+    const before = cellsIn[from]
+    cellsIn[from] = rest
+    if (to !== SOLID) for (const cell of cells) cellsIn[to].add(cell)
+    if (linked()) return true
+    for (const cell of cells) roomOf[cell] = from
+    cellsIn[from] = before
+    if (to !== SOLID) for (const cell of cells) cellsIn[to].delete(cell)
+    return false
+  }
+
+  const boxOf = (id) => {
+    let [c0, r0, c1, r1] = [cols, rows, -1, -1]
+    for (const cell of cellsIn[id]) {
+      const c = cell % cols
+      const r = Math.floor(cell / cols)
+      c0 = Math.min(c0, c)
+      c1 = Math.max(c1, c)
+      r0 = Math.min(r0, r)
+      r1 = Math.max(r1, r)
+    }
+    return { c: c0, r: r0, w: c1 - c0 + 1, h: r1 - r0 + 1 }
+  }
+  const block = (c, r, w, h) => {
+    const out = []
+    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) out.push(y * cols + x)
+    return out
+  }
+  const rooms = areas.map((_, id) => id).filter((id) => !areas[id].hall && !special.has(id))
+
+  // Leave a few rooms out: a pocket of solid ground where one could have been.
+  for (const id of shuffle([...rooms], rnd)) {
+    if (rnd() < chance.drop) move([...cellsIn[id]], id, SOLID, 0)
+  }
+
+  // Bites: part of one room's edge goes to whatever is on the other side of the wall. The room
+  // gets a cut-in, its neighbor a bump-out, and a hallway an alcove.
+  for (const id of shuffle([...rooms], rnd)) {
+    if (!cellsIn[id].size || rnd() >= chance.notches) continue
+    for (let tries = 0; tries < 6; tries++) {
+      const { c, r, w, h } = boxOf(id)
+      const flat = rnd() < 0.5 // bite into the top or bottom edge, else the left or right
+      const span = flat ? w : h
+      const deep = flat ? h : w
+      if (span < 4 || deep < 4) continue
+      const length = between(2, Math.max(2, Math.min(5, span - 2)))
+      const depth = between(1, Math.max(1, Math.min(3, deep - 3)))
+      // Biting at a corner makes an L, anywhere else a U.
+      const at = rnd() < 0.65 ? (rnd() < 0.5 ? 0 : span - length) : between(0, span - length)
+      const far = rnd() < 0.5
+      const cells = flat
+        ? block(c + at, far ? r + h - depth : r, length, depth)
+        : block(far ? c + w - depth : c, r + at, depth, length)
+      if (cells.some((cell) => roomOf[cell] !== id)) continue
+      const edge = cells.filter((cell) => {
+        const out = flat ? (far ? cell + cols : cell - cols) : far ? cell + 1 : cell - 1
+        if (
+          out < 0 ||
+          out >= count ||
+          (!flat && Math.floor(out / cols) !== Math.floor(cell / cols))
+        )
+          return false
+        return roomOf[out] !== id
+      })
+      const outside = new Set(
+        edge.map(
+          (cell) => roomOf[flat ? (far ? cell + cols : cell - cols) : far ? cell + 1 : cell - 1],
+        ),
+      )
+      if (edge.length !== length || outside.size !== 1) continue
+      const [to] = outside
+      if (to !== SOLID && special.has(to) && !areas[to].hall) continue
+      if (move(cells, id, to, 8)) break
+    }
+  }
+
+  // Closets and side offices, tucked into a corner or against a wall of a bigger room.
+  for (const id of shuffle([...rooms], rnd)) {
+    const size = cellsIn[id].size
+    if (size < 16) continue
+    const wanted = size >= 45 ? 2 : 1
+    for (let made = 0; made < wanted; made++) {
+      if (rnd() >= chance.closets) continue
+      for (let tries = 0; tries < 8; tries++) {
+        const box = boxOf(id)
+        const most = size >= 40 ? 4 : size >= 25 ? 3 : 2
+        const w = between(2, most)
+        const h = between(2, Math.max(2, Math.min(most, 6 - w + (size >= 40 ? 1 : 0))))
+        if (box.w < w + 2 || box.h < h) continue
+        const corner = rnd() < 0.75
+        const c =
+          corner && rnd() < 0.5
+            ? box.c
+            : corner
+              ? box.c + box.w - w
+              : between(box.c, box.c + box.w - w)
+        const r = rnd() < 0.5 ? box.r : box.r + box.h - h
+        const cells = block(c, r, w, h)
+        if (cells.some((cell) => roomOf[cell] !== id)) continue
+        areas.push({ hall: false, side: false, rects: [], within: id })
+        cellsIn.push(new Set())
+        if (move(cells, id, areas.length - 1, 9)) break
+        areas.pop()
+        cellsIn.pop()
+      }
+    }
+  }
+
+  // Pull rooms in from their neighbors, leaving a strip of solid ground along a wall.
+  for (const id of shuffle([...rooms], rnd)) {
+    if (!cellsIn[id].size) continue
+    const sides = shuffle([0, 1, 2, 3], rnd)
+    for (const side of sides.slice(0, 2)) {
+      if (rnd() >= chance.pull) continue
+      const { c, r, w, h } = boxOf(id)
+      const deep = side < 2 ? h : w
+      if (deep < 4) continue
+      const depth = deep >= 7 && rnd() < 0.4 ? 2 : 1
+      const strip = [
+        [c, r, w, depth],
+        [c, r + h - depth, w, depth],
+        [c, r, depth, h],
+        [c + w - depth, r, depth, h],
+      ][side]
+      move(
+        block(...strip).filter((cell) => roomOf[cell] === id),
+        id,
+        SOLID,
+        9,
+      )
+    }
+  }
+
+  // Number the pockets of solid ground as areas of their own, and drop what was used up.
+  const keep = areas.map((area, id) => ({ area, id })).filter(({ id }) => cellsIn[id].size)
+  const renumber = new Map(keep.map(({ id }, i) => [id, i]))
+  for (let cell = 0; cell < count; cell++) {
+    if (roomOf[cell] !== SOLID) roomOf[cell] = renumber.get(roomOf[cell])
+  }
+  const next = keep.map(({ area, id }) => ({
+    ...area,
+    ...(area.within === undefined ? {} : { within: renumber.get(area.within) }),
+    rects: toRects(cellsIn[id], cols),
+  }))
+  for (let cell = 0; cell < count; cell++) {
+    if (roomOf[cell] !== SOLID) continue
+    const id = next.length
+    const pocket = [cell]
+    roomOf[cell] = id
+    for (let q = 0; q < pocket.length; q++) {
+      for (const n of near(pocket[q])) {
+        if (roomOf[n] === SOLID) {
+          roomOf[n] = id
+          pocket.push(n)
+        }
+      }
+    }
+    next.push({ hall: false, side: false, solid: true, rects: toRects(pocket, cols) })
+  }
+  areas.splice(0, areas.length, ...next)
+}
+
 /**
  * Outline of a cut corner, in squares measured out from the corner along both walls.
  * It starts and ends at distance `edge` from the wall lines, where the wall faces are.
@@ -773,6 +1072,7 @@ function cutCorners(
   roomOf.forEach((id, cell) => cellsIn[id].push(cell))
 
   areas.forEach((area, id) => {
+    if (area.solid || area.within !== undefined) return // closets stay square
     const big = area.rects.reduce((best, q) => (q.w * q.h > best.w * best.h ? q : best))
     const short = Math.min(big.w, big.h)
     const roll = rnd()
@@ -889,10 +1189,10 @@ function walkDown(maze, dist, from) {
 }
 
 /** Carve several candidates and keep the one whose difficulty matches the setting. */
-export function generateMaze(o) {
+function generateMaze(o) {
   const rnd = makeRandom(o.seed)
   const openings = placeOpenings(o, rnd)
-  const tries = Math.max(3, Math.min(20, Math.floor(40000 / (o.cols * o.rows))))
+  const tries = Math.max(3, Math.min(20, Math.floor((o.budget ?? 40000) / (o.cols * o.rows))))
   const candidates = []
   for (let i = 0; i < tries; i++)
     candidates.push(
@@ -902,6 +1202,195 @@ export function generateMaze(o) {
   const maze = candidates[Math.round(((o.complexity - 1) / 9) * (tries - 1))]
   maze.lightCells = pickLightCells(maze, o, rnd)
   return maze
+}
+
+const OPPOSITE = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }
+
+/**
+ * Plan every floor of the map, first floor first. The entrances are on the first floor and the
+ * exits or center goal on the last. Stairs join each floor to the next at the same spot on both,
+ * because Foundry keeps a token's position when it changes level.
+ */
+export function generateFloors(o) {
+  const count = Math.max(1, o.levels ?? 1)
+  let { direction } = o
+  if (count > 1 && direction === 'auto') {
+    const pair = o.cols >= o.rows ? ['left', 'right'] : ['top', 'bottom']
+    direction = pair[Math.floor(makeRandom(o.seed + 9)() * 2)]
+  }
+  const floors = []
+  for (let i = 0; i < count; i++) {
+    const last = i === count - 1
+    const seed = o.seed + i * 7919
+    const maze = generateMaze({
+      ...o,
+      seed,
+      budget: 40000 / count,
+      // Only the last floor holds the center goal. Travel switches sides on every floor, so each
+      // one has to be crossed to reach the next stairs.
+      goal: last ? o.goal : 'across',
+      exits: last ? o.exits : 1,
+      direction: i % 2 ? OPPOSITE[direction] : direction,
+    })
+    maze.seed = seed
+    maze.stairs = []
+    if (count > 1) {
+      maze.openings = maze.openings.filter((p) => (p.kind === 'entrance' ? i === 0 : last))
+    }
+    floors.push(maze)
+  }
+  if (count === 1) return floors
+
+  const rnd = makeRandom(o.seed + 11)
+  for (let i = 0; i < count - 1; i++) placeStairs(floors, i, o, rnd)
+
+  floors.forEach((maze, i) => {
+    const arrivals = maze.stairs.filter((k) => k.to < i)
+    const departures = maze.stairs.filter((k) => k.to > i)
+    const first = (k) => k.r * maze.cols + k.c
+    const starts = i
+      ? arrivals.map(first)
+      : maze.openings.filter((p) => p.kind === 'entrance').map((p) => p.cell)
+    const goals = departures.length ? departures.flatMap((k) => stairCells(maze, k)) : maze.goals
+    const toGoal = distances(maze, goals)
+    const ways = starts.map((cell) => ({ kind: 'entrance', cells: walkDown(maze, toGoal, cell) }))
+    // Exits on a center-goal floor keep their own route out.
+    const out =
+      !departures.length && maze.chamber ? maze.routes.filter((w) => w.kind === 'exit') : []
+    maze.routes = [...ways, ...out]
+    maze.routeCells = ways.reduce((sum, w) => sum + w.cells.length, 0) / ways.length
+    maze.solvable = maze.solvable && ways.length > 0 && maze.routes.every((w) => w.cells.length > 0)
+    if (o.lights !== 'none') {
+      // Stairs are always lit, so players can find them.
+      for (const { c, r, w, h } of arrivals.concat(departures)) {
+        maze.lightCells.push({ c, r, w, h, state: 'steady', vary: 0.5, tint: rnd() })
+      }
+    }
+  })
+  return floors
+}
+
+function stairCells(maze, { c, r, w, h }) {
+  const out = []
+  for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) out.push(y * maze.cols + x)
+  return out
+}
+
+/** Join floor i to the one after it with one or more flights of stairs. */
+function placeStairs(floors, i, o, rnd) {
+  const pair = [floors[i], floors[i + 1]]
+  const { cols, rows } = pair[0]
+  const building = o.style === 'building'
+  const busy = pair.map((maze) => {
+    const cells = new Set(maze.openings.map((p) => p.cell))
+    for (const { a, b } of maze.doors ?? []) cells.add(a).add(b)
+    for (const k of maze.stairs) {
+      // Keep a free square around stairs that are already there.
+      const around = { c: k.c - 1, r: k.r - 1, w: k.w + 2, h: k.h + 2 }
+      for (let y = around.r; y < around.r + around.h; y++) {
+        for (let x = around.c; x < around.c + around.w; x++) {
+          if (x >= 0 && y >= 0 && x < cols && y < rows) cells.add(y * cols + x)
+        }
+      }
+    }
+    return cells
+  })
+  const starts = i
+    ? pair[0].stairs.flatMap((k) => stairCells(pair[0], k))
+    : pair[0].openings.map((p) => p.cell)
+  const fromStart = distances(pair[0], starts)
+  const last = i + 1 === floors.length - 1
+  const toGoal = last ? distances(pair[1], pair[1].goals) : null
+  const farthest = Math.max(1, ...fromStart)
+  const farGoal = toGoal ? Math.max(1, ...toGoal) : 1
+
+  const usable = (maze, cells, taken) => {
+    if (cells.some((cell) => maze.blocked?.[cell] || taken.has(cell))) return false
+    return cells.every(
+      (cell) =>
+        cells.every((n) => Math.abs(n - cell) !== 1 || maze.isOpen(cell, n)) &&
+        cells.every((n) => Math.abs(n - cell) !== cols || maze.isOpen(cell, n)),
+    )
+  }
+  // Can everyone else still get around with these squares taken up?
+  const leavesWay = (maze, cells) => {
+    const gone = new Set([...cells, ...maze.stairs.flatMap((k) => stairCells(maze, k))])
+    const total = cols * rows
+    let begin = 0
+    while (begin < total && (gone.has(begin) || maze.blocked?.[begin])) begin++
+    const seen = new Uint8Array(total)
+    seen[begin] = 1
+    const queue = [begin]
+    for (let q = 0; q < queue.length; q++) {
+      for (const n of maze.neighbors(queue[q])) {
+        if (seen[n] || gone.has(n) || !maze.isOpen(queue[q], n)) continue
+        seen[n] = 1
+        queue.push(n)
+      }
+    }
+    for (let cell = 0; cell < total; cell++) {
+      if (!seen[cell] && !gone.has(cell) && !maze.blocked?.[cell]) return false
+    }
+    return true
+  }
+
+  const spotsOf = (size) => {
+    const spots = []
+    for (let r = 0; r + size <= rows; r++) {
+      for (let c = 0; c + size <= cols; c++) {
+        const spot = { c, r, w: size, h: size }
+        const cells = stairCells(pair[0], spot)
+        if (!pair.every((maze, n) => usable(maze, cells, busy[n]))) continue
+        let score = fromStart[cells[0]] / farthest + (toGoal ? toGoal[cells[0]] / farGoal : 0)
+        for (const maze of pair) {
+          // Rooms suit stairs better than hallways, and a spot by a wall better than mid-floor.
+          if (maze.areas) score += maze.areas[maze.roomOf[cells[0]]].hall ? 0 : 0.15
+          const walls = maze.neighbors(cells[0]).filter((n) => !maze.isOpen(cells[0], n)).length
+          score += Math.min(2, walls) * 0.05
+        }
+        spots.push({ spot, cells, score: score + rnd() * 0.1 })
+      }
+    }
+    return spots.sort((a, b) => b.score - a.score)
+  }
+
+  for (let flight = 0; flight < Math.max(1, o.stairways ?? 1); flight++) {
+    let spots = building ? spotsOf(2) : []
+    if (!spots.length) spots = spotsOf(1)
+    if (!spots.length) {
+      if (!flight) throw new Error('no spot for stairs fits both floors')
+      return
+    }
+    // Harder maps put the first stairs farther away. Extra stairs keep away from the first.
+    let order = spots
+    if (flight) {
+      const gap = ({ spot }) =>
+        Math.min(
+          ...pair[0].stairs
+            .filter((k) => k.to === i + 1)
+            .map((k) => Math.hypot(k.c - spot.c, k.r - spot.r)),
+        )
+      // Never a shortcut: only the better half of the spots, which are far from the start.
+      order = spots
+        .slice(0, Math.max(1, Math.ceil(spots.length / 2)))
+        .sort((a, b) => gap(b) - gap(a))
+    } else {
+      const skip = Math.floor(((10 - o.complexity) / 10) * spots.length * 0.3)
+      order = [...spots.slice(skip), ...spots.slice(0, skip)]
+    }
+    const pick =
+      order.slice(0, 80).find(({ cells }) => pair.every((maze) => leavesWay(maze, cells))) ??
+      order[0]
+    pair[0].stairs.push({ ...pick.spot, to: i + 1 })
+    pair[1].stairs.push({ ...pick.spot, to: i })
+    for (const taken of busy) {
+      for (let y = pick.spot.r - 1; y <= pick.spot.r + pick.spot.h; y++) {
+        for (let x = pick.spot.c - 1; x <= pick.spot.c + pick.spot.w; x++) {
+          if (x >= 0 && y >= 0 && x < cols && y < rows) taken.add(y * cols + x)
+        }
+      }
+    }
+  }
 }
 
 /** Even light coverage measured along the corridors, not through walls. */
@@ -941,7 +1430,9 @@ function pickLightCells(maze, o, rnd) {
     const reach = { sparse: 12, normal: 8, bright: 5 }[o.lights]
     const lit = new Set(maze.openings.map((p) => maze.roomOf[p.cell]))
     maze.areas.forEach((area, room) => {
-      for (const { c, r, w, h } of area.rects) {
+      if (area.solid) return
+      for (const [n, { c, r, w, h }] of area.rects.entries()) {
+        if (n && w * h < 4) continue // a nook is lit by the rest of its room
         const across = Math.ceil(w / reach)
         const down = Math.ceil(h / reach)
         for (let y = 0; y < down; y++) {
@@ -1024,10 +1515,23 @@ export function layOut(maze, rect, grid) {
       }
     }
   }
-  const wallAbove = (c, j) =>
-    j === 0 ? !at('top', c) : j === rows ? !at('bottom', c) : !south[(j - 1) * cols + c]
-  const wallLeftOf = (i, r) =>
-    i === 0 ? !at('left', r) : i === cols ? !at('right', r) : !east[r * cols + i - 1]
+  // Solid ground that reaches the map's edge is simply outside the building: no wall there.
+  const outside = (c, r) => !!maze.areas?.[maze.roomOf[r * cols + c]]?.solid
+  const wallAbove = (c, j) => {
+    if (j === 0) return !at('top', c) && !outside(c, 0)
+    if (j === rows) return !at('bottom', c) && !outside(c, rows - 1)
+    return !south[(j - 1) * cols + c]
+  }
+  const wallLeftOf = (i, r) => {
+    if (i === 0) return !at('left', r) && !outside(0, r)
+    if (i === cols) return !at('right', r) && !outside(cols - 1, r)
+    return !east[r * cols + i - 1]
+  }
+  // Outer corners get a post wherever the building itself touches the edge.
+  const built = (c, r) =>
+    [c - 1, c].some((x) =>
+      [r - 1, r].some((y) => x >= 0 && y >= 0 && x < cols && y < rows && !outside(x, y)),
+    )
 
   // Every grid line becomes a strip [near side, far side]. Outer strips grow inward so they
   // stay on the map.
@@ -1064,7 +1568,7 @@ export function layOut(maze, rect, grid) {
       if (x % 2) solid[y * w + x] = wallAbove(c, r) ? 1 : 0
       else if (y % 2) solid[y * w + x] = wallLeftOf(c, r) ? 1 : 0
       else if (c === 0 || r === 0 || c === cols || r === rows || posts.has(r * (cols + 1) + c)) {
-        solid[y * w + x] = 1 // always a post on the outer edge, so side-by-side doors have a jamb
+        solid[y * w + x] = posts.has(r * (cols + 1) + c) || built(c, r) ? 1 : 0 // so side-by-side doors have a jamb
       } else {
         solid[y * w + x] =
           wallAbove(c - 1, r) || wallAbove(c, r) || wallLeftOf(c, r - 1) || wallLeftOf(c, r) ? 1 : 0
@@ -1185,9 +1689,17 @@ export function layOut(maze, rect, grid) {
     ys,
     doors,
     roomOf: maze.roomOf,
+    solidRoom: (maze.areas ?? []).map((a) => !!a.solid),
     openings,
     lights,
     routes,
     chamber,
+    stairs: (maze.stairs ?? []).map((k) => ({
+      to: k.to,
+      x: xs[k.c],
+      y: ys[k.r],
+      width: xs[k.c + k.w] - xs[k.c],
+      height: ys[k.r + k.h] - ys[k.r],
+    })),
   }
 }
